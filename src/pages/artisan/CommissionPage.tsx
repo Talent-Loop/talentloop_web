@@ -70,7 +70,6 @@ type TransactionsResponse = {
   };
 };
 
-
 export default function CommissionPage() {
   const navigate = useNavigate();
 
@@ -87,64 +86,89 @@ export default function CommissionPage() {
   const [showVerification, setShowVerification] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
 
+  const [paymentAmount, setPaymentAmount] = useState("");
+  const [paymentAmountError, setPaymentAmountError] = useState("");
+
   const handleBack = () => {
     navigate(-1);
   };
 
-  
-useEffect(() => {
-  const fetchTransactions = async () => {
-    try {
-      setLoading(true);
-      setError("");
+  useEffect(() => {
+    const fetchTransactions = async () => {
+      try {
+        setLoading(true);
+        setError("");
 
-      const response = await clientApi.get(
-        "/transactions/my?page=1&limit=20"
-      );
-
-      const result: TransactionsResponse = response.data;
-
-      console.log("COMMISSION TRANSACTIONS RESPONSE:", result);
-
-      if (!result.success) {
-        throw new Error(
-          result.message || "Failed to fetch commission transactions."
+        const response = await clientApi.get(
+          "/transactions/my?page=1&limit=20"
         );
+
+        const result: TransactionsResponse = response.data;
+
+        console.log("COMMISSION TRANSACTIONS RESPONSE:", result);
+
+        if (!result.success) {
+          throw new Error(
+            result.message || "Failed to fetch commission transactions."
+          );
+        }
+
+        const transactionData = result.data;
+
+        setCommissionDue(transactionData.balance.pending);
+        setPaidCommission(transactionData.balance.paid);
+        setWaivedCommission(transactionData.balance.waived);
+
+        const formattedProjects: Project[] =
+          transactionData.transactions.map((transaction) => ({
+            id: transaction._id,
+            title: transaction.jobId?.title || "Untitled Job",
+            date: formatDate(transaction.createdAt),
+            earning: transaction.agreedPrice || 0,
+            commission: formatCurrency(transaction.commissionAmount),
+            status: mapStatus(transaction.status),
+          }));
+
+        setProjects(formattedProjects);
+      } catch (err) {
+        console.error("COMMISSION FETCH ERROR:", err);
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Failed to load commission data."
+        );
+      } finally {
+        setLoading(false);
       }
+    };
 
-      const transactionData = result.data;
+    fetchTransactions();
+  }, []);
 
-      setCommissionDue(transactionData.balance.pending);
-      setPaidCommission(transactionData.balance.paid);
-      setWaivedCommission(transactionData.balance.waived);
+  const handleProceedToBankDetails = () => {
+    const amount = Number(paymentAmount);
 
-      const formattedProjects: Project[] =
-        transactionData.transactions.map((transaction) => ({
-          id: transaction._id,
-          title: transaction.jobId?.title || "Untitled Job",
-          date: formatDate(transaction.createdAt),
-          earning: transaction.agreedPrice || 0,
-          commission: formatCurrency(transaction.commissionAmount),
-          status: mapStatus(transaction.status),
-        }));
-
-      setProjects(formattedProjects);
-    } catch (err) {
-      console.error("COMMISSION FETCH ERROR:", err);
-
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to load commission data."
-      );
-    } finally {
-      setLoading(false);
+    if (
+      !paymentAmount.trim() ||
+      !Number.isFinite(amount) ||
+      amount <= 0
+    ) {
+      setPaymentAmountError("Please enter a valid payment amount.");
+      return;
     }
+
+    if (amount > commissionDue) {
+      setPaymentAmountError(
+        "Amount cannot exceed your outstanding commission."
+      );
+      return;
+    }
+
+    setPaymentAmountError("");
+    setShowPaymentModal(false);
+    setShowBankDetails(true);
   };
-
-  fetchTransactions();
-}, []);
-
 
   return (
     <div className="min-h-screen w-full bg-white font-sans text-[#263238]">
@@ -210,7 +234,11 @@ useEffect(() => {
 
             <button
               type="button"
-              onClick={() => setShowPaymentModal(true)}
+              onClick={() => {
+                setPaymentAmount("");
+                setPaymentAmountError("");
+                setShowPaymentModal(true);
+              }}
               disabled={loading || commissionDue <= 0}
               className="flex h-[50px] w-full shrink-0 items-center justify-center rounded-[9px] bg-[#10344A] px-7 text-[13px] font-semibold text-white shadow-[0_4px_12px_rgba(16,52,74,0.14)] transition-all duration-200 hover:bg-[#17465F] hover:shadow-[0_6px_16px_rgba(16,52,74,0.18)] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 sm:w-[205px]"
             >
@@ -264,7 +292,7 @@ useEffect(() => {
         </div>
       </main>
 
-      {/* CAUTION MODAL */}
+      {/* CAUTION / AMOUNT ENTRY MODAL */}
       {showPaymentModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D2635]/35 px-4 backdrop-blur-[2px]">
           <div className="relative w-full max-w-[430px] rounded-[16px] bg-white px-8 py-8 shadow-[0_20px_60px_rgba(0,0,0,0.18)]">
@@ -287,20 +315,63 @@ useEffect(() => {
               </div>
 
               <h2 className="mt-4 text-[20px] font-semibold text-[#263238]">
-                Caution
+                Commission Payment
               </h2>
 
               <p className="mt-3 max-w-[330px] text-[13px] leading-[22px] text-[#737E84]">
-                Please transfer the exact amount to the bank account details
-                provided to complete your subscription.
+                Enter the amount you want to pay towards your outstanding
+                commission.
               </p>
+
+              <div className="mt-6 w-full text-left">
+                <label
+                  htmlFor="commission-payment-amount"
+                  className="mb-2 block text-[12px] font-semibold text-[#263238]"
+                >
+                  Amount to Pay (₦)
+                </label>
+
+                <input
+                  id="commission-payment-amount"
+                  type="number"
+                  min="0.01"
+                  max={commissionDue}
+                  step="0.01"
+                  value={paymentAmount}
+                  onChange={(e) => {
+                    setPaymentAmount(e.target.value);
+                    setPaymentAmountError("");
+                  }}
+                  placeholder="Enter amount"
+                  className="h-[48px] w-full rounded-[9px] border border-[#D9DEE5] px-4 text-[14px] text-[#263238] outline-none transition focus:border-[#10344A]"
+                />
+
+                <p className="mt-2 text-[11px] text-[#737E84]">
+                  Outstanding commission: {formatCurrency(commissionDue)}
+                </p>
+
+                {paymentAmountError && (
+                  <p className="mt-2 text-[11px] text-red-600">
+                    {paymentAmountError}
+                  </p>
+                )}
+
+                {Number(paymentAmount) > 0 &&
+                  Number(paymentAmount) <= commissionDue && (
+                    <div className="mt-3 rounded-[9px] border border-[#D9E8EF] bg-[#F3F8FA] px-4 py-3">
+                      <p className="text-[11px] text-[#737E84]">
+                        You are about to pay
+                      </p>
+                      <p className="mt-1 text-[20px] font-bold text-[#10344A]">
+                        {formatCurrency(Number(paymentAmount))}
+                      </p>
+                    </div>
+                  )}
+              </div>
 
               <button
                 type="button"
-                onClick={() => {
-                  setShowPaymentModal(false);
-                  setShowBankDetails(true);
-                }}
+                onClick={handleProceedToBankDetails}
                 className="mt-7 flex h-[46px] w-full items-center justify-center rounded-[9px] bg-[#10344A] text-[13px] font-semibold text-white shadow-[0_4px_12px_rgba(230,145,65,0.28)] transition-all duration-200 hover:bg-[#17465F] hover:shadow-[0_6px_16px_rgba(230,145,65,0.35)] active:scale-[0.99]"
               >
                 Proceed
@@ -337,12 +408,23 @@ useEffect(() => {
               </h2>
 
               <p className="mt-3 max-w-[390px] text-[13px] leading-[22px] text-[#737E84]">
-                Please transfer the exact amount to the bank account details
-                provided below to complete your subscription.
+                Please transfer the amount displayed below to the bank account
+                details provided.
               </p>
             </div>
 
-            <div className="mt-7 rounded-[10px] border border-[#EDF0F1] bg-[#FBFCFC] px-5 py-2">
+            {/* SELECTED PAYMENT AMOUNT */}
+            <div className="mt-5 rounded-[10px] border border-[#D9E8EF] bg-[#F3F8FA] px-5 py-4 text-center">
+              <p className="text-[11px] font-medium text-[#737E84]">
+                Amount to Transfer
+              </p>
+
+              <p className="mt-1 text-[26px] font-bold text-[#10344A]">
+                {formatCurrency(Number(paymentAmount))}
+              </p>
+            </div>
+
+            <div className="mt-5 rounded-[10px] border border-[#EDF0F1] bg-[#FBFCFC] px-5 py-2">
               <div className="flex min-h-[55px] items-center justify-between gap-5 border-b border-[#EDF0F1]">
                 <span className="text-[12px] font-medium text-[#7A858B]">
                   Bank Name
@@ -455,6 +537,10 @@ useEffect(() => {
             <h2 className="mt-6 text-[20px] font-semibold text-[#263238]">
               Save successfully
             </h2>
+
+            <p className="mt-2 text-center text-[13px] text-[#737E84]">
+              Payment of {formatCurrency(Number(paymentAmount))} submitted.
+            </p>
 
             <button
               type="button"
