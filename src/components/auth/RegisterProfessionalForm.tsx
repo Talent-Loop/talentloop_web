@@ -584,16 +584,21 @@ export default function RegisterProfessionalForm() {
             </span>
           </label>
 
-          {/* Create Account */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="h-14 w-full rounded-xl bg-[#17324D] text-base font-semibold text-white transition hover:bg-[#244867] disabled:cursor-not-allowed disabled:opacity-70"
-          >
-            {loading
-              ? "Creating Account..."
-              : "Create Your Professional Account"}
-          </button>
+        {/* Create Account */}
+<button
+  type="submit"
+  disabled={loading}
+  className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#17324D] text-base font-semibold text-white transition hover:bg-[#244867] disabled:cursor-not-allowed disabled:opacity-70"
+>
+  {loading ? (
+    <>
+      <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+      Submitting...
+    </>
+  ) : (
+    "Create Your Professional Account"
+  )}
+</button>
         </form>
 
         {/* Divider */}
