@@ -1,5 +1,8 @@
 
+import { useEffect, useState } from "react";
 import { Bell, Search } from "lucide-react";
+import { useLocation, useNavigate } from "react-router-dom";
+import clientApi from "../../services/clientApi";
 
 interface ArtisanHeaderProps {
   isMenuOpen: boolean;
@@ -10,6 +13,49 @@ export default function ArtisanHeader({
   isMenuOpen,
   onMenuClick,
 }: ArtisanHeaderProps) {
+  const navigate = useNavigate();
+  const location = useLocation();
+
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchUnreadCount = async () => {
+      try {
+        const response = await clientApi.get(
+          "/notifications/unread-count"
+        );
+
+        const data = response.data?.data ?? response.data;
+
+        const count =
+          typeof data === "number"
+            ? data
+            : Number(data?.unreadCount ?? data?.count ?? 0);
+
+        if (isMounted && Number.isFinite(count)) {
+          setUnreadCount(count);
+        }
+      } catch (error) {
+        console.error("Failed to fetch unread notifications:", error);
+      }
+    };
+
+    fetchUnreadCount();
+
+    const interval = window.setInterval(fetchUnreadCount, 30000);
+
+    return () => {
+      isMounted = false;
+      window.clearInterval(interval);
+    };
+  }, [location.pathname]);
+
+  const handleNotificationClick = () => {
+    navigate("/notification");
+  };
+
   return (
     <header className="flex h-[78px] w-full items-center gap-3 px-4 sm:gap-5 sm:px-6 lg:px-8">
       {/* Mobile Hamburger */}
@@ -20,28 +66,23 @@ export default function ArtisanHeader({
         aria-expanded={isMenuOpen}
         className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#17324D] transition hover:bg-white lg:hidden"
       >
-        {/* Top line */}
         <span
           className={`absolute h-[2px] w-6 rounded-full bg-current transition-all duration-300 ${
-            isMenuOpen
-              ? "translate-y-0 rotate-45"
-              : "-translate-y-[7px]"
+            isMenuOpen ? "translate-y-0 rotate-45" : "-translate-y-[7px]"
           }`}
         />
 
-        {/* Middle line */}
         <span
           className={`absolute h-[2px] w-6 rounded-full bg-current transition-all duration-200 ${
-            isMenuOpen ? "scale-x-0 opacity-0" : "scale-x-100 opacity-100"
+            isMenuOpen
+              ? "scale-x-0 opacity-0"
+              : "scale-x-100 opacity-100"
           }`}
         />
 
-        {/* Bottom line */}
         <span
           className={`absolute h-[2px] w-6 rounded-full bg-current transition-all duration-300 ${
-            isMenuOpen
-              ? "translate-y-0 -rotate-45"
-              : "translate-y-[7px]"
+            isMenuOpen ? "translate-y-0 -rotate-45" : "translate-y-[7px]"
           }`}
         />
       </button>
@@ -65,12 +106,21 @@ export default function ArtisanHeader({
         {/* Notification */}
         <button
           type="button"
+          onClick={handleNotificationClick}
+          aria-label={
+            unreadCount > 0
+              ? `${unreadCount} unread notifications`
+              : "Open notifications"
+          }
           className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#17324D] transition hover:bg-white"
         >
           <Bell size={21} strokeWidth={1.8} />
 
-          {/* Notification dot */}
-          <span className="absolute right-[8px] top-[7px] h-1.5 w-1.5 rounded-full bg-red-500" />
+          {unreadCount > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold leading-none text-white">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          )}
         </button>
 
         {/* User */}
@@ -78,7 +128,6 @@ export default function ArtisanHeader({
           type="button"
           className="flex shrink-0 items-center gap-2 rounded-full bg-white px-2 py-2 shadow-sm sm:gap-3 sm:px-3"
         >
-          {/* Avatar */}
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#17324D] text-xs font-semibold text-white">
             DE
           </div>
