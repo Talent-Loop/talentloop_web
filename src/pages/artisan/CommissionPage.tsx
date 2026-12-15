@@ -1,13 +1,13 @@
 
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import clientApi from "../../services/clientApi";
 import {
   AlertCircle,
   ArrowLeft,
   BriefcaseBusiness,
   Check,
-  Landmark,
+  CreditCard,
   X,
 } from "lucide-react";
 
@@ -29,7 +29,7 @@ type Transaction = {
     title: string;
     agreedPrice: number | null;
     status: string;
-  };
+  } | null;
   providerId: string;
   clientId: {
     _id: string;
@@ -72,8 +72,11 @@ type TransactionsResponse = {
 
 export default function CommissionPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [projects, setProjects] = useState<Project[]>([]);
+  const [pendingTransactions, setPendingTransactions] = useState<Transaction[]>([]);
+
   const [commissionDue, setCommissionDue] = useState(0);
   const [paidCommission, setPaidCommission] = useState(0);
   const [waivedCommission, setWaivedCommission] = useState(0);
@@ -82,92 +85,175 @@ export default function CommissionPage() {
   const [error, setError] = useState("");
 
   const [showPaymentModal, setShowPaymentModal] = useState(false);
-  const [showBankDetails, setShowBankDetails] = useState(false);
   const [showVerification, setShowVerification] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
 
-  const [paymentAmount, setPaymentAmount] = useState("");
-  const [paymentAmountError, setPaymentAmountError] = useState("");
+  const [initializingId, setInitializingId] = useState("");
+  const [paymentError, setPaymentError] = useState("");
+
+  const verifiedReference = useRef("");
 
   const handleBack = () => {
     navigate(-1);
   };
 
+  const fetchTransactions = useCallback(async () => {
+    try {
+      setLoading(true);
+      setError("");
+
+      const response = await clientApi.get(
+        "/transactions/my?page=1&limit=20"
+      );
+
+      const result: TransactionsResponse = response.data;
+
+      if (!result.success) {
+        throw new Error(
+          result.message || "Failed to fetch commission transactions."
+        );
+      }
+
+      const transactionData = result.data;
+
+      setCommissionDue(transactionData.balance.pending);
+      setPaidCommission(transactionData.balance.paid);
+      setWaivedCommission(transactionData.balance.waived);
+
+      setPendingTransactions(
+        transactionData.transactions.filter(
+          (transaction) => transaction.status === "pending"
+        )
+      );
+
+      const formattedProjects: Project[] =
+        transactionData.transactions.map((transaction) => ({
+          id: transaction._id,
+          title: transaction.jobId?.title || "Untitled Job",
+          date: formatDate(transaction.createdAt),
+          earning: transaction.agreedPrice || 0,
+          commission: formatCurrency(transaction.commissionAmount),
+          status: mapStatus(transaction.status),
+        }));
+
+      setProjects(formattedProjects);
+    } catch (err) {
+      console.error("COMMISSION FETCH ERROR:", err);
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to load commission data."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    const fetchTransactions = async () => {
+    fetchTransactions();
+  }, [fetchTransactions]);
+
+  // Verify payment after Paystack redirects back to TalentLoop.
+  useEffect(() => {
+    const reference = searchParams.get("reference");
+
+    if (!reference || verifiedReference.current === reference) {
+      return;
+    }
+
+    verifiedReference.current = reference;
+
+    const verifyPayment = async () => {
       try {
-        setLoading(true);
+        setShowVerification(true);
         setError("");
 
         const response = await clientApi.get(
-          "/transactions/my?page=1&limit=20"
+          "/transactions/pay/verify",
+          {
+            params: { reference },
+          }
         );
 
-        const result: TransactionsResponse = response.data;
-
-        console.log("COMMISSION TRANSACTIONS RESPONSE:", result);
-
-        if (!result.success) {
+        if (!response.data?.success) {
           throw new Error(
-            result.message || "Failed to fetch commission transactions."
+            response.data?.message || "Payment verification failed."
           );
         }
 
-        const transactionData = result.data;
+        await fetchTransactions();
 
-        setCommissionDue(transactionData.balance.pending);
-        setPaidCommission(transactionData.balance.paid);
-        setWaivedCommission(transactionData.balance.waived);
-
-        const formattedProjects: Project[] =
-          transactionData.transactions.map((transaction) => ({
-            id: transaction._id,
-            title: transaction.jobId?.title || "Untitled Job",
-            date: formatDate(transaction.createdAt),
-            earning: transaction.agreedPrice || 0,
-            commission: formatCurrency(transaction.commissionAmount),
-            status: mapStatus(transaction.status),
-          }));
-
-        setProjects(formattedProjects);
+        setShowVerification(false);
+        setShowSuccess(true);
       } catch (err) {
-        console.error("COMMISSION FETCH ERROR:", err);
+        console.error("PAYMENT VERIFICATION ERROR:", err);
+
+        setShowVerification(false);
 
         setError(
           err instanceof Error
             ? err.message
-            : "Failed to load commission data."
+            : "We could not verify your payment. Please try again."
         );
       } finally {
-        setLoading(false);
+        // Remove the reference from the URL after verification.
+        navigate("/commission", { replace: true });
       }
     };
 
-    fetchTransactions();
-  }, []);
+    verifyPayment();
+  }, [searchParams, fetchTransactions, navigate]);
 
-  const handleProceedToBankDetails = () => {
-    const amount = Number(paymentAmount);
+  const handleInitializePayment = async (transaction: Transaction) => {
+    try {
+      setInitializingId(transaction._id);
+      setPaymentError("");
 
-    if (
-      !paymentAmount.trim() ||
-      !Number.isFinite(amount) ||
-      amount <= 0
-    ) {
-      setPaymentAmountError("Please enter a valid payment amount.");
-      return;
-    }
-
-    if (amount > commissionDue) {
-      setPaymentAmountError(
-        "Amount cannot exceed your outstanding commission."
+      const response = await clientApi.post(
+        `/transactions/${transaction._id}/pay/initialize`
       );
-      return;
-    }
 
-    setPaymentAmountError("");
-    setShowPaymentModal(false);
-    setShowBankDetails(true);
+      const paymentData = response.data?.data;
+
+      const paymentUrl = paymentData?.paymentUrl;
+      const reference = paymentData?.reference;
+
+      if (!paymentUrl || !reference) {
+        throw new Error(
+          "The payment link could not be generated. Please try again."
+        );
+      }
+
+      // Save the reference as a backup while the artisan completes checkout.
+      localStorage.setItem("paymentReference", reference);
+
+      // Redirect to the real Paystack checkout.
+      window.location.href = paymentUrl;
+    } catch (err: any) {
+      // Log the complete backend response so we can identify the 400 error.
+      console.error("PAYMENT INITIALIZATION ERROR:", err);
+      console.log("STATUS:", err.response?.status);
+      console.log("BACKEND RESPONSE:", err.response?.data);
+      console.log("REQUEST URL:", err.config?.url);
+      console.log("REQUEST METHOD:", err.config?.method);
+
+      const message =
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        err.message ||
+        "Unable to initialize payment.";
+
+      if (message.toLowerCase().includes("already in progress")) {
+        setPaymentError(
+          "A payment is already in progress for this commission. Please contact support to recover the existing payment link."
+        );
+      } else {
+        setPaymentError(message);
+      }
+
+      setInitializingId("");
+    }
   };
 
   return (
@@ -235,11 +321,10 @@ export default function CommissionPage() {
             <button
               type="button"
               onClick={() => {
-                setPaymentAmount("");
-                setPaymentAmountError("");
+                setPaymentError("");
                 setShowPaymentModal(true);
               }}
-              disabled={loading || commissionDue <= 0}
+              disabled={loading || commissionDue <= 0 || pendingTransactions.length === 0}
               className="flex h-[50px] w-full shrink-0 items-center justify-center rounded-[9px] bg-[#10344A] px-7 text-[13px] font-semibold text-white shadow-[0_4px_12px_rgba(16,52,74,0.14)] transition-all duration-200 hover:bg-[#17465F] hover:shadow-[0_6px_16px_rgba(16,52,74,0.18)] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-50 sm:w-[205px]"
             >
               Pay Commission Now
@@ -252,13 +337,6 @@ export default function CommissionPage() {
               <h2 className="text-[17px] font-semibold text-[#263238]">
                 Recent Projects
               </h2>
-
-              <button
-                type="button"
-                className="text-[12px] font-medium text-[#B87948] transition-colors hover:text-[#965B32]"
-              >
-                View All
-              </button>
             </div>
 
             {loading ? (
@@ -292,103 +370,15 @@ export default function CommissionPage() {
         </div>
       </main>
 
-      {/* CAUTION / AMOUNT ENTRY MODAL */}
+      {/* SELECT COMMISSION TO PAY */}
       {showPaymentModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D2635]/35 px-4 backdrop-blur-[2px]">
-          <div className="relative w-full max-w-[430px] rounded-[16px] bg-white px-8 py-8 shadow-[0_20px_60px_rgba(0,0,0,0.18)]">
+          <div className="relative max-h-[85vh] w-full max-w-[460px] overflow-y-auto rounded-[16px] bg-white px-6 py-8 shadow-[0_20px_60px_rgba(0,0,0,0.18)] sm:px-8">
             <button
               type="button"
               onClick={() => setShowPaymentModal(false)}
-              className="absolute right-5 top-5 flex h-8 w-8 items-center justify-center rounded-full text-[#68747A] transition-colors hover:bg-[#F4F6F7] hover:text-[#263238]"
-              aria-label="Close"
-            >
-              <X size={18} strokeWidth={2} />
-            </button>
-
-            <div className="flex flex-col items-center text-center">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#FFF5D8]">
-                <AlertCircle
-                  size={24}
-                  strokeWidth={2}
-                  className="text-[#C28A2A]"
-                />
-              </div>
-
-              <h2 className="mt-4 text-[20px] font-semibold text-[#263238]">
-                Commission Payment
-              </h2>
-
-              <p className="mt-3 max-w-[330px] text-[13px] leading-[22px] text-[#737E84]">
-                Enter the amount you want to pay towards your outstanding
-                commission.
-              </p>
-
-              <div className="mt-6 w-full text-left">
-                <label
-                  htmlFor="commission-payment-amount"
-                  className="mb-2 block text-[12px] font-semibold text-[#263238]"
-                >
-                  Amount to Pay (₦)
-                </label>
-
-                <input
-                  id="commission-payment-amount"
-                  type="number"
-                  min="0.01"
-                  max={commissionDue}
-                  step="0.01"
-                  value={paymentAmount}
-                  onChange={(e) => {
-                    setPaymentAmount(e.target.value);
-                    setPaymentAmountError("");
-                  }}
-                  placeholder="Enter amount"
-                  className="h-[48px] w-full rounded-[9px] border border-[#D9DEE5] px-4 text-[14px] text-[#263238] outline-none transition focus:border-[#10344A]"
-                />
-
-                <p className="mt-2 text-[11px] text-[#737E84]">
-                  Outstanding commission: {formatCurrency(commissionDue)}
-                </p>
-
-                {paymentAmountError && (
-                  <p className="mt-2 text-[11px] text-red-600">
-                    {paymentAmountError}
-                  </p>
-                )}
-
-                {Number(paymentAmount) > 0 &&
-                  Number(paymentAmount) <= commissionDue && (
-                    <div className="mt-3 rounded-[9px] border border-[#D9E8EF] bg-[#F3F8FA] px-4 py-3">
-                      <p className="text-[11px] text-[#737E84]">
-                        You are about to pay
-                      </p>
-                      <p className="mt-1 text-[20px] font-bold text-[#10344A]">
-                        {formatCurrency(Number(paymentAmount))}
-                      </p>
-                    </div>
-                  )}
-              </div>
-
-              <button
-                type="button"
-                onClick={handleProceedToBankDetails}
-                className="mt-7 flex h-[46px] w-full items-center justify-center rounded-[9px] bg-[#10344A] text-[13px] font-semibold text-white shadow-[0_4px_12px_rgba(230,145,65,0.28)] transition-all duration-200 hover:bg-[#17465F] hover:shadow-[0_6px_16px_rgba(230,145,65,0.35)] active:scale-[0.99]"
-              >
-                Proceed
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* TRANSFER FUNDS MODAL */}
-      {showBankDetails && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D2635]/35 px-4 backdrop-blur-[2px]">
-          <div className="relative w-full max-w-[500px] rounded-[16px] bg-white px-8 py-8 shadow-[0_20px_60px_rgba(0,0,0,0.18)]">
-            <button
-              type="button"
-              onClick={() => setShowBankDetails(false)}
-              className="absolute right-5 top-5 flex h-8 w-8 items-center justify-center rounded-full text-[#68747A] transition-colors hover:bg-[#F4F6F7] hover:text-[#263238]"
+              disabled={!!initializingId}
+              className="absolute right-5 top-5 flex h-8 w-8 items-center justify-center rounded-full text-[#68747A] transition-colors hover:bg-[#F4F6F7] hover:text-[#263238] disabled:opacity-40"
               aria-label="Close"
             >
               <X size={18} strokeWidth={2} />
@@ -396,7 +386,7 @@ export default function CommissionPage() {
 
             <div className="flex flex-col items-center text-center">
               <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#EEF4F7]">
-                <Landmark
+                <CreditCard
                   size={24}
                   strokeWidth={2}
                   className="text-[#10344A]"
@@ -404,117 +394,92 @@ export default function CommissionPage() {
               </div>
 
               <h2 className="mt-4 text-[20px] font-semibold text-[#263238]">
-                Transfer Funds
+                Commission Payment
               </h2>
 
-              <p className="mt-3 max-w-[390px] text-[13px] leading-[22px] text-[#737E84]">
-                Please transfer the amount displayed below to the bank account
-                details provided.
+              <p className="mt-3 max-w-[350px] text-[13px] leading-[22px] text-[#737E84]">
+                Select the outstanding commission you want to pay. The full
+                commission amount will be charged through Paystack.
               </p>
             </div>
 
-            {/* SELECTED PAYMENT AMOUNT */}
-            <div className="mt-5 rounded-[10px] border border-[#D9E8EF] bg-[#F3F8FA] px-5 py-4 text-center">
-              <p className="text-[11px] font-medium text-[#737E84]">
-                Amount to Transfer
+            <div className="mt-6 rounded-[10px] border border-[#D9E8EF] bg-[#F3F8FA] px-4 py-3 text-center">
+              <p className="text-[11px] text-[#737E84]">
+                Total outstanding commission
               </p>
-
-              <p className="mt-1 text-[26px] font-bold text-[#10344A]">
-                {formatCurrency(Number(paymentAmount))}
+              <p className="mt-1 text-[23px] font-bold text-[#10344A]">
+                {formatCurrency(commissionDue)}
               </p>
             </div>
 
-            <div className="mt-5 rounded-[10px] border border-[#EDF0F1] bg-[#FBFCFC] px-5 py-2">
-              <div className="flex min-h-[55px] items-center justify-between gap-5 border-b border-[#EDF0F1]">
-                <span className="text-[12px] font-medium text-[#7A858B]">
-                  Bank Name
-                </span>
-                <span className="text-right text-[12px] font-semibold text-[#263238]">
-                  Horizonatl Finaancial Bank
-                </span>
-              </div>
+            <div className="mt-5 space-y-3">
+              {pendingTransactions.map((transaction) => (
+                <div
+                  key={transaction._id}
+                  className="rounded-[10px] border border-[#EDF0F1] p-4"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-semibold text-[#263238]">
+                        {transaction.jobId?.title || "Commission transaction"}
+                      </p>
+                      <p className="mt-1 text-[11px] text-[#899399]">
+                        {formatDate(transaction.createdAt)}
+                      </p>
+                    </div>
 
-              <div className="flex min-h-[55px] items-center justify-between gap-5 border-b border-[#EDF0F1]">
-                <span className="text-[12px] font-medium text-[#7A858B]">
-                  Account Number
-                </span>
-                <span className="text-right text-[12px] font-semibold tracking-[0.3px] text-[#263238]">
-                  2234578998
-                </span>
-              </div>
+                    <p className="shrink-0 text-[14px] font-bold text-[#10344A]">
+                      {formatCurrency(transaction.commissionAmount)}
+                    </p>
+                  </div>
 
-              <div className="flex min-h-[55px] items-center justify-between gap-5">
-                <span className="text-[12px] font-medium text-[#7A858B]">
-                  Account Name
-                </span>
-                <span className="text-right text-[12px] font-semibold text-[#263238]">
-                  SaaS Flow Pro Inc.
-                </span>
-              </div>
+                  <button
+                    type="button"
+                    onClick={() => handleInitializePayment(transaction)}
+                    disabled={!!initializingId}
+                    className="mt-4 flex h-[43px] w-full items-center justify-center gap-2 rounded-[8px] bg-[#10344A] text-[12px] font-semibold text-white transition hover:bg-[#17465F] disabled:cursor-not-allowed disabled:opacity-60"
+                  >
+                    {initializingId === transaction._id ? (
+                      <>
+                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                        Initializing payment...
+                      </>
+                    ) : (
+                      "Pay Full Commission"
+                    )}
+                  </button>
+                </div>
+              ))}
             </div>
 
-            <button
-              type="button"
-              onClick={() => {
-                setShowBankDetails(false);
-                setShowVerification(true);
+            {paymentError && (
+              <div className="mt-4 rounded-[9px] bg-red-50 px-4 py-3 text-[12px] leading-5 text-red-600">
+                {paymentError}
+              </div>
+            )}
 
-                setTimeout(() => {
-                  setShowVerification(false);
-                  setShowSuccess(true);
-                }, 3000);
-              }}
-              className="mt-6 flex h-[47px] w-full items-center justify-center rounded-[9px] bg-[#10344A] text-[13px] font-semibold text-white shadow-[0_4px_12px_rgba(230,145,65,0.28)] transition-all duration-200 hover:bg-[#17465F] hover:shadow-[0_6px_16px_rgba(230,145,65,0.35)] active:scale-[0.99]"
-            >
-              I have paid
-            </button>
+            <p className="mt-5 text-center text-[10px] leading-5 text-[#899399]">
+              You will be redirected to Paystack to complete your payment
+              securely. Choose bank transfer at checkout if it is available.
+            </p>
           </div>
         </div>
       )}
 
-      {/* VERIFICATION IN PROGRESS MODAL */}
+      {/* VERIFICATION IN PROGRESS */}
       {showVerification && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D2635]/35 px-4 backdrop-blur-[2px]">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0D2635]/45 px-4 backdrop-blur-[2px]">
           <div className="relative flex w-full max-w-[430px] flex-col items-center rounded-[16px] bg-white px-8 py-10 shadow-[0_20px_60px_rgba(0,0,0,0.18)]">
             <div className="flex h-14 w-14 items-center justify-center rounded-full bg-[#FFF5EA]">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full border-2 border-[#E69141]">
-                <svg
-                  width="22"
-                  height="22"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  xmlns="http://www.w3.org/2000/svg"
-                >
-                  <circle
-                    cx="12"
-                    cy="12"
-                    r="8"
-                    stroke="#E69141"
-                    strokeWidth="1.8"
-                  />
-                  <path
-                    d="M12 7V12L15 14"
-                    stroke="#E69141"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
+              <div className="h-10 w-10 animate-spin rounded-full border-2 border-[#F6E5D3] border-t-[#E69141]" />
             </div>
 
             <h2 className="mt-5 text-[20px] font-semibold text-[#263238]">
-              Verification in progress
+              Verifying your payment
             </h2>
 
-            <div className="relative mt-8 flex h-[58px] w-[58px] items-center justify-center">
-              <div className="absolute h-[58px] w-[58px] animate-spin rounded-full border-[4px] border-[#F6E5D3] border-t-[#E69141]" />
-              <div className="h-[38px] w-[38px] rounded-full bg-white" />
-            </div>
-
             <p className="mt-6 max-w-[340px] text-center text-[13px] leading-[21px] text-[#737E84]">
-              We are verifying your payment. Please wait while we confirm your
-              transaction.
+              Please wait while we confirm your transaction with Paystack.
             </p>
           </div>
         </div>
@@ -522,7 +487,7 @@ export default function CommissionPage() {
 
       {/* SUCCESS MODAL */}
       {showSuccess && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D2635]/35 px-4 backdrop-blur-[2px]">
+        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-[#0D2635]/35 px-4 backdrop-blur-[2px]">
           <div className="relative flex w-full max-w-[430px] flex-col items-center rounded-[16px] bg-white px-8 py-10 shadow-[0_20px_60px_rgba(0,0,0,0.18)]">
             <div className="flex h-[72px] w-[72px] items-center justify-center rounded-[10px] border border-[#E3EAF0] bg-white shadow-[0_10px_24px_rgba(16,52,74,0.18)]">
               <div className="flex h-[42px] w-[42px] items-center justify-center rounded-full bg-[#EEF7F2]">
@@ -535,17 +500,17 @@ export default function CommissionPage() {
             </div>
 
             <h2 className="mt-6 text-[20px] font-semibold text-[#263238]">
-              Save successfully
+              Payment Successful!
             </h2>
 
-            <p className="mt-2 text-center text-[13px] text-[#737E84]">
-              Payment of {formatCurrency(Number(paymentAmount))} submitted.
+            <p className="mt-2 text-center text-[13px] leading-5 text-[#737E84]">
+              Your commission payment has been verified successfully.
             </p>
 
             <button
               type="button"
               onClick={() => setShowSuccess(false)}
-              className="mt-7 flex h-[46px] w-full items-center justify-center rounded-[9px] bg-[#10344A] text-[13px] font-semibold text-white shadow-[0_4px_12px_rgba(230,145,65,0.28)] transition-all duration-200 hover:bg-[#17465F] hover:shadow-[0_6px_16px_rgba(230,145,65,0.35)] active:scale-[0.99]"
+              className="mt-7 flex h-[46px] w-full items-center justify-center rounded-[9px] bg-[#10344A] text-[13px] font-semibold text-white transition-all duration-200 hover:bg-[#17465F] active:scale-[0.99]"
             >
               Done
             </button>
@@ -647,7 +612,7 @@ function formatDate(dateString: string) {
     return "Date unavailable";
   }
 
-  return `Completed ${date.toLocaleDateString("en-NG", {
+  return `Created ${date.toLocaleDateString("en-NG", {
     month: "short",
     day: "numeric",
     year: "numeric",

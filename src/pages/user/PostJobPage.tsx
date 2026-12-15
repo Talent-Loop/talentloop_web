@@ -1,6 +1,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ChangeEvent } from "react";
+import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import {
   Camera,
@@ -259,6 +260,12 @@ export default function PostJobPage() {
       navigate("/dashboard/jobs", { replace: true });
     } catch (err: unknown) {
       console.error("JOB CREATION ERROR:", err);
+      if (axios.isAxiosError(err)) {
+  console.log("STATUS:", err.response?.status);
+  console.log("BACKEND RESPONSE:", err.response?.data);
+  console.log("REQUEST URL:", err.config?.url);
+  console.log("REQUEST METHOD:", err.config?.method);
+}
 
       const axiosError = err as {
         code?: string;
