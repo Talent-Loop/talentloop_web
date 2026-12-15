@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   FiBell,
@@ -20,6 +20,42 @@ interface UserTopbarProps {
   mobileMenuOpen?: boolean;
 }
 
+interface ClientJob {
+  _id?: string;
+  id?: string;
+  title?: string;
+  category?: string | { name?: string };
+  service?: string | { name?: string };
+  status?: string;
+  jobLocation?: string;
+  location?: string;
+  provider?: string | {
+    name?: string;
+    fullName?: string;
+  };
+  [key: string]: unknown;
+}
+
+const getReadableValue = (value: unknown): string => {
+  if (typeof value === "string" || typeof value === "number") {
+    return String(value);
+  }
+
+  if (value && typeof value === "object") {
+    const item = value as Record<string, unknown>;
+
+    return String(
+      item.name ??
+      item.title ??
+      item.city ??
+      item.address ??
+      ""
+    );
+  }
+
+  return "";
+};
+
 export default function UserTopbar({
   showSearch = true,
   onMenuClick,
@@ -29,6 +65,17 @@ export default function UserTopbar({
 
   const [unreadCount, setUnreadCount] = useState(0);
   const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+
+  // Search states
+  const [searchTerm, setSearchTerm] = useState("");
+  const [showResults, setShowResults] = useState(false);
+
+  const [jobs, setJobs] = useState<ClientJob[]>([]);
+  const [jobsLoading, setJobsLoading] = useState(false);
+  const [jobsLoaded, setJobsLoaded] = useState(false);
+  const [jobsError, setJobsError] = useState(false);
+
+  const jobsRequestRef = useRef<Promise<void> | null>(null);
 
   // Fetch unread notification count
   useEffect(() => {
@@ -45,19 +92,31 @@ export default function UserTopbar({
         const count =
           typeof result === "number"
             ? result
-            : Number(result?.unreadCount ?? result?.count ?? 0);
+            : Number(
+                result?.unreadCount ??
+                result?.count ??
+                0
+              );
 
         if (isMounted) {
-          setUnreadCount(Number.isFinite(count) ? count : 0);
+          setUnreadCount(
+            Number.isFinite(count) ? count : 0
+          );
         }
       } catch (error) {
-        console.error("Failed to fetch unread notifications:", error);
+        console.error(
+          "Failed to fetch unread notifications:",
+          error
+        );
       }
     };
 
     fetchUnreadCount();
 
-    const interval = window.setInterval(fetchUnreadCount, 30000);
+    const interval = window.setInterval(
+      fetchUnreadCount,
+      30000
+    );
 
     return () => {
       isMounted = false;
@@ -65,9 +124,123 @@ export default function UserTopbar({
     };
   }, []);
 
+  // Load client jobs when search starts
+  useEffect(() => {
+    if (
+      !showResults ||
+      !searchTerm.trim() ||
+      jobsLoaded ||
+      jobsRequestRef.current
+    ) {
+      return;
+    }
+
+    let isMounted = true;
+
+    setJobsLoading(true);
+    setJobsError(false);
+
+    const request = clientApi
+      .get("/jobs/my-jobs", {
+        params: {
+          page: 1,
+          limit: 20,
+          sort: "-createdAt",
+        },
+      })
+      .then((response) => {
+        const payload = response.data?.data;
+
+        let jobList: ClientJob[] = [];
+
+        if (Array.isArray(payload)) {
+          jobList = payload;
+        } else if (
+          Array.isArray(payload?.jobs?.data)
+        ) {
+          jobList = payload.jobs.data;
+        } else if (
+          Array.isArray(payload?.data)
+        ) {
+          jobList = payload.data;
+        } else {
+          throw new Error(
+            "Unexpected jobs response format."
+          );
+        }
+
+        if (isMounted) {
+          setJobs(jobList);
+          setJobsLoaded(true);
+        }
+      })
+      .catch((error) => {
+        console.error(
+          "Failed to load jobs for search:",
+          error
+        );
+
+        if (isMounted) {
+          setJobsError(true);
+        }
+      })
+      .finally(() => {
+        if (isMounted) {
+          setJobsLoading(false);
+        }
+
+        jobsRequestRef.current = null;
+      });
+
+    jobsRequestRef.current = request;
+
+    return () => {
+      isMounted = false;
+    };
+  }, [searchTerm, showResults, jobsLoaded]);
+
+  // Search actual client job data
+  const filteredJobs = jobs.filter((job) => {
+    const searchableText = [
+      job.title,
+      getReadableValue(job.category),
+      getReadableValue(job.service),
+      job.status,
+      job.jobLocation,
+      job.location,
+      getReadableValue(job.provider),
+    ]
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    return searchableText.includes(
+      searchTerm.trim().toLowerCase()
+    );
+  });
+
+  const handleSearchSelect = (job: ClientJob) => {
+    setSearchTerm("");
+    setShowResults(false);
+
+    if (job._id || job.id) {
+      navigate(`/dashboard/jobs/${job._id ?? job.id}`);
+    } else {
+      navigate("/dashboard/jobs");
+    }
+  };
+
+  const closeSearch = () => {
+    setSearchTerm("");
+    setShowResults(false);
+  };
+
+  // Logout
   const handleLogout = () => {
     localStorage.removeItem("accessToken");
     localStorage.removeItem("refreshToken");
+
+    setProfileDropdownOpen(false);
     navigate("/login");
   };
 
@@ -84,7 +257,9 @@ export default function UserTopbar({
         <button
           type="button"
           onClick={onMenuClick}
-          aria-label={mobileMenuOpen ? "Close menu" : "Open menu"}
+          aria-label={
+            mobileMenuOpen ? "Close menu" : "Open menu"
+          }
           aria-expanded={mobileMenuOpen}
           className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl text-[#17364A] transition hover:bg-[#E8EFF2] md:hidden"
         >
@@ -95,17 +270,121 @@ export default function UserTopbar({
           )}
         </button>
 
-        {/* Search */}
+        {/* Smart Search */}
         {showSearch ? (
-          <div className="flex h-[44px] min-w-0 flex-1 items-center rounded-full border border-[#0D2E431F] bg-white px-3 sm:h-[48px] sm:px-4 md:max-w-[748px]">
+          <div className="relative flex h-[44px] min-w-0 flex-1 items-center rounded-full border border-[#0D2E431F] bg-white px-3 sm:h-[48px] sm:px-4 md:max-w-[748px]">
             <FiSearch className="mr-2 h-5 w-5 flex-shrink-0 text-[#64748B] sm:mr-3" />
 
             <input
               type="search"
-              placeholder="Search"
-              aria-label="Search"
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setShowResults(true);
+              }}
+              onFocus={() => {
+                if (searchTerm.trim()) {
+                  setShowResults(true);
+                }
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Escape") {
+                  setShowResults(false);
+                }
+
+                if (e.key === "Enter") {
+                  if (filteredJobs[0]) {
+                    handleSearchSelect(filteredJobs[0]);
+                  }
+                }
+              }}
+              placeholder="Search jobs by title, service, location..."
+              aria-label="Search your dashboard jobs"
               className="w-full min-w-0 border-none bg-transparent text-[13px] text-[#24364B] outline-none placeholder:text-[#94A3B8] sm:text-[14px]"
             />
+
+            {searchTerm && (
+              <button
+                type="button"
+                onClick={closeSearch}
+                aria-label="Clear search"
+                className="ml-2 flex-shrink-0 text-gray-400 transition hover:text-gray-700"
+              >
+                <FiX className="h-4 w-4" />
+              </button>
+            )}
+
+            {/* Search results */}
+            {showResults && searchTerm.trim() && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Close search results"
+                  onClick={() => setShowResults(false)}
+                  className="fixed inset-0 z-30 cursor-default"
+                />
+
+                <div className="absolute left-0 top-[55px] z-40 max-h-[380px] w-full min-w-[260px] overflow-y-auto rounded-2xl border border-[#E5E9EC] bg-white py-2 shadow-xl">
+
+                  <p className="px-4 py-2 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                    Your Jobs
+                  </p>
+
+                  {jobsLoading ? (
+                    <p className="px-4 py-5 text-sm text-gray-500">
+                      Searching your jobs...
+                    </p>
+                  ) : jobsError ? (
+                    <p className="px-4 py-5 text-sm text-red-500">
+                      Couldn't load jobs. Please try again.
+                    </p>
+                  ) : filteredJobs.length > 0 ? (
+                    filteredJobs.slice(0, 8).map((job, index) => (
+                      <button
+                        key={job._id || job.id || index}
+                        type="button"
+                        onClick={() => handleSearchSelect(job)}
+                        className="flex w-full flex-col gap-1 px-4 py-3 text-left transition hover:bg-[#F2F6F8]"
+                      >
+                        <span className="text-sm font-medium text-[#17364A]">
+                          {job.title || "Untitled job"}
+                        </span>
+
+                        <span className="text-xs text-gray-500">
+                          {[
+                            getReadableValue(job.category) ||
+                              getReadableValue(job.service),
+                            getReadableValue(
+                              job.jobLocation ?? job.location
+                            ),
+                            getReadableValue(job.status),
+                          ]
+                            .filter(Boolean)
+                            .join(" • ")}
+                        </span>
+                      </button>
+                    ))
+                  ) : (
+                    <p className="px-4 py-5 text-sm text-gray-500">
+                      No matching jobs found.
+                    </p>
+                  )}
+
+                  {!jobsLoading && !jobsError && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowResults(false);
+                        navigate("/dashboard/jobs");
+                      }}
+                      className="w-full border-t border-slate-100 px-4 py-3 text-left text-xs font-semibold text-[#17364A] transition hover:bg-slate-50"
+                    >
+                      View all jobs
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         ) : (
           <div className="min-w-0 flex-1" />
@@ -117,7 +396,9 @@ export default function UserTopbar({
           {/* Notifications */}
           <button
             type="button"
-            onClick={() => navigate("/dashboard/notifications")}
+            onClick={() =>
+              navigate("/dashboard/notifications")
+            }
             aria-label={
               unreadCount > 0
                 ? `Notifications, ${unreadCount} unread`
@@ -159,7 +440,6 @@ export default function UserTopbar({
               />
             </button>
 
-            {/* Click outside to close */}
             {profileDropdownOpen && (
               <>
                 <button
@@ -169,7 +449,6 @@ export default function UserTopbar({
                   onClick={() => setProfileDropdownOpen(false)}
                 />
 
-                {/* Dropdown menu */}
                 <div className="absolute right-0 top-full z-50 mt-3 w-56 overflow-hidden rounded-xl border border-slate-100 bg-white py-2 shadow-xl">
 
                   <div className="border-b border-slate-100 px-4 py-3">
@@ -228,7 +507,6 @@ export default function UserTopbar({
               </>
             )}
           </div>
-
         </div>
       </div>
     </header>
