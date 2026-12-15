@@ -27,6 +27,7 @@ export default function RegisterProfessionalForm() {
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [selectedSkill, setSelectedSkill] = useState("");
+  const [customSkill, setCustomSkill] = useState("");
   const [experience, setExperience] = useState("");
   const [location, setLocation] = useState("");
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -37,9 +38,7 @@ export default function RegisterProfessionalForm() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  // Temporary frontend options.
-  // These can later be replaced with /services/categories
-  // when the backend developer confirms the category response.
+  // Skill options
   const skillOptions = [
     "Plumber",
     "Electrician",
@@ -93,6 +92,11 @@ export default function RegisterProfessionalForm() {
       return;
     }
 
+    if (selectedSkill === "Other" && !customSkill.trim()) {
+      setError("Please enter your trade or skill.");
+      return;
+    }
+
     if (!experience) {
       setError("Please select your experience level.");
       return;
@@ -109,23 +113,36 @@ export default function RegisterProfessionalForm() {
     }
 
     if (!termsAccepted) {
-      setError("Please agree to the Terms of Service and Privacy Policy.");
+      setError(
+        "Please agree to the Terms of Service and Privacy Policy."
+      );
       return;
     }
 
-    // Make sure phone doesn't contain the +234 prefix twice
+    // Format Nigerian phone number
     const cleanedPhone = phone
       .trim()
       .replace(/\s+/g, "")
       .replace(/^0/, "")
       .replace(/^\+?234/, "");
 
+    if (!/^\d{10}$/.test(cleanedPhone)) {
+      setError("Please enter a valid Nigerian phone number.");
+      return;
+    }
+
     const fullPhone = `+234${cleanedPhone}`;
+
+    // Use custom skill when Other is selected
+    const finalSkill =
+      selectedSkill === "Other"
+        ? customSkill.trim()
+        : selectedSkill;
 
     // Save profile information not currently supported
     // by the registration endpoint.
     const pendingProfessionalProfile = {
-      skills: [selectedSkill],
+      skills: [finalSkill],
       experience,
       location: location.trim(),
     };
@@ -135,7 +152,6 @@ export default function RegisterProfessionalForm() {
       JSON.stringify(pendingProfessionalProfile)
     );
 
-    // Abort the request if the backend takes too long
     const controller = new AbortController();
 
     const timeoutId = setTimeout(() => {
@@ -171,13 +187,21 @@ export default function RegisterProfessionalForm() {
 
       if (!response.ok) {
         setError(
-          data?.message || "Registration failed. Please try again."
+          data?.message ||
+            "Registration failed. Please try again."
         );
         return;
       }
 
-      console.log("Professional registration successful:", data);
-      console.log("Pending professional profile:", pendingProfessionalProfile);
+      console.log(
+        "Professional registration successful:",
+        data
+      );
+
+      console.log(
+        "Pending professional profile:",
+        pendingProfessionalProfile
+      );
 
       setSuccess(
         "Account created successfully! Please check your email to verify your account."
@@ -191,12 +215,17 @@ export default function RegisterProfessionalForm() {
 
       console.error("Registration error:", err);
 
-      if (err instanceof DOMException && err.name === "AbortError") {
+      if (
+        err instanceof DOMException &&
+        err.name === "AbortError"
+      ) {
         setError(
           "The server is taking too long to respond. Your account may have been created. Please check your email or use the resend verification option below."
         );
       } else {
-        setError("Unable to connect to the server. Please try again.");
+        setError(
+          "Unable to connect to the server. Please try again."
+        );
       }
     } finally {
       setLoading(false);
@@ -205,7 +234,9 @@ export default function RegisterProfessionalForm() {
 
   const handleResendVerification = async () => {
     if (!email.trim()) {
-      setError("Please enter the email address you used to register.");
+      setError(
+        "Please enter the email address you used to register."
+      );
       return;
     }
 
@@ -246,7 +277,9 @@ export default function RegisterProfessionalForm() {
     } catch (err) {
       console.error("Resend verification error:", err);
 
-      setError("Unable to connect to the server. Please try again.");
+      setError(
+        "Unable to connect to the server. Please try again."
+      );
     } finally {
       setResending(false);
     }
@@ -255,6 +288,7 @@ export default function RegisterProfessionalForm() {
   return (
     <section className="flex items-center justify-center bg-white px-6 py-8 lg:px-10">
       <div className="w-full max-w-[760px] rounded-[20px] border border-[#D9DEE5] bg-white px-8 py-8 lg:px-10">
+
         {/* Professional Icon */}
         <div className="mb-4 flex justify-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-[#DDFBE3]">
@@ -272,9 +306,10 @@ export default function RegisterProfessionalForm() {
 
         {/* Form */}
         <form onSubmit={handleRegister} className="mt-8 space-y-6">
+
           {/* First Name + Last Name */}
           <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-            {/* First Name */}
+
             <div>
               <label className="mb-2 block text-base font-medium text-[#111827]">
                 First Name
@@ -294,7 +329,6 @@ export default function RegisterProfessionalForm() {
               </div>
             </div>
 
-            {/* Last Name */}
             <div>
               <label className="mb-2 block text-base font-medium text-[#111827]">
                 Last Name
@@ -317,7 +351,7 @@ export default function RegisterProfessionalForm() {
 
           {/* Email + Phone */}
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            {/* Email */}
+
             <div>
               <label className="mb-2 block text-base font-medium text-[#111827]">
                 Email
@@ -337,7 +371,6 @@ export default function RegisterProfessionalForm() {
               </div>
             </div>
 
-            {/* Phone */}
             <div>
               <label className="mb-2 block text-base font-medium text-[#111827]">
                 Phone Number
@@ -369,7 +402,7 @@ export default function RegisterProfessionalForm() {
 
           {/* Password + Confirm Password */}
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
-            {/* Password */}
+
             <div>
               <label className="mb-2 block text-base font-medium text-[#111827]">
                 Password
@@ -389,7 +422,9 @@ export default function RegisterProfessionalForm() {
 
                 <button
                   type="button"
-                  onClick={() => setShowPassword((prev) => !prev)}
+                  onClick={() =>
+                    setShowPassword((prev) => !prev)
+                  }
                   className="ml-2 shrink-0"
                 >
                   {showPassword ? (
@@ -401,7 +436,6 @@ export default function RegisterProfessionalForm() {
               </div>
             </div>
 
-            {/* Confirm Password */}
             <div>
               <label className="mb-2 block text-base font-medium text-[#111827]">
                 Confirm Password
@@ -414,7 +448,9 @@ export default function RegisterProfessionalForm() {
                   type={showConfirmPassword ? "text" : "password"}
                   placeholder="Confirm your password"
                   value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  onChange={(e) =>
+                    setConfirmPassword(e.target.value)
+                  }
                   autoComplete="new-password"
                   className="ml-3 w-full bg-transparent text-sm text-[#111827] outline-none placeholder:text-gray-400"
                 />
@@ -438,6 +474,7 @@ export default function RegisterProfessionalForm() {
 
           {/* Trade + Experience */}
           <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+
             {/* Trade / Skill */}
             <div>
               <label className="mb-2 block text-base font-medium text-[#111827]">
@@ -447,9 +484,14 @@ export default function RegisterProfessionalForm() {
               <div className="relative">
                 <select
                   value={selectedSkill}
-                  onChange={(e) => setSelectedSkill(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedSkill(e.target.value);
+                    setCustomSkill("");
+                  }}
                   className={`h-12 w-full appearance-none rounded-xl border border-[#D9DEE5] bg-white px-4 pr-10 text-sm outline-none ${
-                    selectedSkill ? "text-[#111827]" : "text-gray-400"
+                    selectedSkill
+                      ? "text-[#111827]"
+                      : "text-gray-400"
                   }`}
                 >
                   <option value="" disabled>
@@ -468,6 +510,30 @@ export default function RegisterProfessionalForm() {
                   className="pointer-events-none absolute right-4 top-1/2 -translate-y-1/2 text-[#111827]"
                 />
               </div>
+
+              {/* Custom Skill Input */}
+              {selectedSkill === "Other" && (
+                <div className="mt-3">
+                  <label className="mb-2 block text-sm font-medium text-[#111827]">
+                    Enter your skill
+                  </label>
+
+                  <input
+                    type="text"
+                    value={customSkill}
+                    onChange={(e) =>
+                      setCustomSkill(e.target.value)
+                    }
+                    placeholder="e.g. Solar Panel Installer"
+                    maxLength={80}
+                    className="h-12 w-full rounded-xl border border-[#D9DEE5] px-4 text-sm text-[#111827] outline-none transition focus:border-[#17324D]"
+                  />
+
+                  <p className="mt-1 text-xs text-gray-400">
+                    Tell us the professional skill or trade you offer.
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* Experience */}
@@ -479,9 +545,13 @@ export default function RegisterProfessionalForm() {
               <div className="relative">
                 <select
                   value={experience}
-                  onChange={(e) => setExperience(e.target.value)}
+                  onChange={(e) =>
+                    setExperience(e.target.value)
+                  }
                   className={`h-12 w-full appearance-none rounded-xl border border-[#D9DEE5] bg-white px-4 pr-10 text-sm outline-none ${
-                    experience ? "text-[#111827]" : "text-gray-400"
+                    experience
+                      ? "text-[#111827]"
+                      : "text-gray-400"
                   }`}
                 >
                   <option value="" disabled>
@@ -562,7 +632,9 @@ export default function RegisterProfessionalForm() {
             <input
               type="checkbox"
               checked={termsAccepted}
-              onChange={(e) => setTermsAccepted(e.target.checked)}
+              onChange={(e) =>
+                setTermsAccepted(e.target.checked)
+              }
               className="mt-0.5 h-4 w-4 rounded border-gray-300"
             />
 
@@ -584,21 +656,21 @@ export default function RegisterProfessionalForm() {
             </span>
           </label>
 
-        {/* Create Account */}
-<button
-  type="submit"
-  disabled={loading}
-  className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#17324D] text-base font-semibold text-white transition hover:bg-[#244867] disabled:cursor-not-allowed disabled:opacity-70"
->
-  {loading ? (
-    <>
-      <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-      Submitting...
-    </>
-  ) : (
-    "Create Your Professional Account"
-  )}
-</button>
+          {/* Create Account */}
+          <button
+            type="submit"
+            disabled={loading}
+            className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#17324D] text-base font-semibold text-white transition hover:bg-[#244867] disabled:cursor-not-allowed disabled:opacity-70"
+          >
+            {loading ? (
+              <>
+                <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+                Submitting...
+              </>
+            ) : (
+              "Create Your Professional Account"
+            )}
+          </button>
         </form>
 
         {/* Divider */}
