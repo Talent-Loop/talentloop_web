@@ -1,8 +1,14 @@
+
 import axios from "axios";
 import type {
   AxiosInstance,
   InternalAxiosRequestConfig,
 } from "axios";
+
+import {
+  startGlobalLoading,
+  stopGlobalLoading,
+} from "./globalLoading";
 
 const api: AxiosInstance = axios.create({
   baseURL: "https://backend-talentloop.onrender.com/api/v1",
@@ -19,7 +25,20 @@ api.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`;
     }
 
+    startGlobalLoading();
+
     return config;
+  }
+);
+
+api.interceptors.response.use(
+  (response) => {
+    stopGlobalLoading();
+    return response;
+  },
+  (error) => {
+    stopGlobalLoading();
+    return Promise.reject(error);
   }
 );
 

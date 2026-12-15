@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import clientApi from "../../services/clientApi";
 import {
   ArrowLeft,
   Search,
@@ -41,53 +42,33 @@ export default function MessagesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const fetchConversations = async () => {
-      const accessToken = localStorage.getItem("accessToken");
+ useEffect(() => {
+  const fetchConversations = async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-      if (!accessToken) {
-        setError("You are not authenticated.");
-        setLoading(false);
-        return;
-      }
+      const response = await clientApi.get("/conversations");
 
-      try {
-        const response = await fetch(
-          "https://backend-talentloop.onrender.com/api/v1/conversations",
-          {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${accessToken}`,
-              Accept: "*/*",
-            },
-          }
-        );
+      const data = response.data;
 
-        const data = await response.json();
+      console.log("CONVERSATIONS API RESPONSE:", data);
 
-        console.log("CONVERSATIONS API RESPONSE:", data);
+      setConversations(data?.data || []);
+    } catch (err: any) {
+      console.error("CONVERSATIONS API ERROR:", err);
 
-        if (!response.ok) {
-          setError(
-            data?.message || "Failed to fetch conversations."
-          );
-          return;
-        }
-
-        setConversations(data?.data || []);
-      } catch (err) {
-        console.error("CONVERSATIONS API ERROR:", err);
-        setError(
+      setError(
+        err.response?.data?.message ||
           "Something went wrong while loading your messages."
-        );
-      } finally {
-        setLoading(false);
-      }
-    };
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    fetchConversations();
-  }, []);
-
+  fetchConversations();
+}, []);
   const handleBack = () => {
     navigate(-1);
   };

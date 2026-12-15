@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import clientApi from "../../services/clientApi";
 import {
   AlertCircle,
   ArrowLeft,
@@ -69,8 +70,6 @@ type TransactionsResponse = {
   };
 };
 
-const API_BASE_URL =
-  "https://backend-talentloop.onrender.com/api/v1";
 
 export default function CommissionPage() {
   const navigate = useNavigate();
@@ -92,72 +91,60 @@ export default function CommissionPage() {
     navigate(-1);
   };
 
-  useEffect(() => {
-    const fetchTransactions = async () => {
-      try {
-        setLoading(true);
-        setError("");
+  
+useEffect(() => {
+  const fetchTransactions = async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-        const token = localStorage.getItem("accessToken");
+      const response = await clientApi.get(
+        "/transactions/my?page=1&limit=20"
+      );
 
-        if (!token) {
-          setError("You are not logged in.");
-          return;
-        }
+      const result: TransactionsResponse = response.data;
 
-        const response = await fetch(
-          `${API_BASE_URL}/transactions/my?page=1&limit=20`,
-          {
-            method: "GET",
-            headers: {
-              Accept: "*/*",
-              Authorization: `Bearer ${token}`,
-            },
-          }
+      console.log("COMMISSION TRANSACTIONS RESPONSE:", result);
+
+      if (!result.success) {
+        throw new Error(
+          result.message || "Failed to fetch commission transactions."
         );
-
-        const result: TransactionsResponse = await response.json();
-
-        console.log("COMMISSION TRANSACTIONS RESPONSE:", result);
-
-        if (!response.ok || !result.success) {
-          throw new Error(
-            result.message || "Failed to fetch commission transactions."
-          );
-        }
-
-        const transactionData = result.data;
-
-        setCommissionDue(transactionData.balance.pending);
-        setPaidCommission(transactionData.balance.paid);
-        setWaivedCommission(transactionData.balance.waived);
-
-        const formattedProjects: Project[] =
-          transactionData.transactions.map((transaction) => ({
-            id: transaction._id,
-            title: transaction.jobId?.title || "Untitled Job",
-            date: formatDate(transaction.createdAt),
-            earning: transaction.agreedPrice || 0,
-            commission: formatCurrency(transaction.commissionAmount),
-            status: mapStatus(transaction.status),
-          }));
-
-        setProjects(formattedProjects);
-      } catch (err) {
-        console.error("COMMISSION FETCH ERROR:", err);
-
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Failed to load commission data."
-        );
-      } finally {
-        setLoading(false);
       }
-    };
 
-    fetchTransactions();
-  }, []);
+      const transactionData = result.data;
+
+      setCommissionDue(transactionData.balance.pending);
+      setPaidCommission(transactionData.balance.paid);
+      setWaivedCommission(transactionData.balance.waived);
+
+      const formattedProjects: Project[] =
+        transactionData.transactions.map((transaction) => ({
+          id: transaction._id,
+          title: transaction.jobId?.title || "Untitled Job",
+          date: formatDate(transaction.createdAt),
+          earning: transaction.agreedPrice || 0,
+          commission: formatCurrency(transaction.commissionAmount),
+          status: mapStatus(transaction.status),
+        }));
+
+      setProjects(formattedProjects);
+    } catch (err) {
+      console.error("COMMISSION FETCH ERROR:", err);
+
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Failed to load commission data."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  fetchTransactions();
+}, []);
+
 
   return (
     <div className="min-h-screen w-full bg-white font-sans text-[#263238]">

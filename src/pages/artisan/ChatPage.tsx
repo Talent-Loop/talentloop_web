@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import clientApi from "../../services/clientApi";
 import {
   ArrowLeft,
   CheckCheck,
@@ -45,6 +46,7 @@ export default function ChatPage() {
 
   const [messageText, setMessageText] = useState("");
   const [showDetails, setShowDetails] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,46 +57,32 @@ export default function ChatPage() {
    * Mark the conversation as read when the chat page opens.
    */
   useEffect(() => {
-    const markConversationAsRead = async () => {
-      if (!conversationId) return;
+  const markConversationAsRead = async () => {
+    if (!conversationId) return;
 
-      const accessToken = localStorage.getItem("accessToken");
+    const accessToken = localStorage.getItem("accessToken");
 
-      if (!accessToken) return;
+    if (!accessToken) return;
 
-      try {
-        const response = await fetch(
-          `https://backend-talentloop.onrender.com/api/v1/conversations/${conversationId}/read`,
-          {
-            method: "PATCH",
-            headers: {
-              Authorization: `Bearer ${accessToken}`,
-              Accept: "*/*",
-            },
-          }
-        );
+    try {
+      const response = await clientApi.patch(
+        `/conversations/${conversationId}/read`
+      );
 
-        const result = await response.json();
+      console.log(
+        "MARK CONVERSATION AS READ RESPONSE:",
+        response.data
+      );
+    } catch (err) {
+      console.error(
+        "MARK CONVERSATION AS READ ERROR:",
+        err
+      );
+    }
+  };
 
-        console.log("MARK CONVERSATION AS READ RESPONSE:", result);
-
-        if (!response.ok) {
-          console.error(
-            "MARK CONVERSATION AS READ ERROR:",
-            result
-          );
-        }
-      } catch (err) {
-        console.error(
-          "MARK CONVERSATION AS READ ERROR:",
-          err
-        );
-      }
-    };
-
-    markConversationAsRead();
-  }, [conversationId]);
-
+  markConversationAsRead();
+}, [conversationId]);
   /*
    * Fetch messages for this conversation.
    */
@@ -205,124 +193,78 @@ export default function ChatPage() {
   /*
    * Send a new message.
    */
-  const handleSendMessage = async () => {
-    const trimmedMessage = messageText.trim();
+ const handleSendMessage = async () => {
+  const trimmedMessage = messageText.trim();
 
-    if (!trimmedMessage || sending) return;
+  if (!trimmedMessage || sending) return;
 
-    if (!conversationId) {
-      setError("Conversation not found.");
-      return;
-    }
+  if (!conversationId) {
+    setError("Conversation not found.");
+    return;
+  }
 
-    const accessToken = localStorage.getItem("accessToken");
+  const accessToken = localStorage.getItem("accessToken");
 
-    if (!accessToken) {
-      setError("You are not logged in.");
-      return;
-    }
+  if (!accessToken) {
+    setError("You are not logged in.");
+    return;
+  }
 
-    try {
-      setSending(true);
-      setError("");
+  try {
+    setSending(true);
+    setError("");
 
-      const response = await fetch(
-        "https://backend-talentloop.onrender.com/api/v1/messages",
-        {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${accessToken}`,
-            "Content-Type": "application/json",
-            Accept: "*/*",
-          },
-          body: JSON.stringify({
-            conversationId: conversationId,
-            content: trimmedMessage,
-          }),
-        }
-      );
+   const response = await clientApi.get(
+  `/messages/${conversationId}`
+);
 
-      const result = await response.json();
+const result = response.data;
 
-      console.log(
-        "SEND MESSAGE API RESPONSE:",
-        result
-      );
+console.log("MESSAGES API RESPONSE:", result);
 
-      if (!response.ok) {
-        throw new Error(
-          result?.message ||
-            "Failed to send message."
-        );
-      }
+    const sentMessage: ApiMessage | undefined =
+      result?.data?.message &&
+      typeof result.data.message === "object"
+        ? result.data.message
+        : undefined;
 
-      /*
-       * The API response has this structure:
-       *
-       * data: {
-       *   message: {
-       *     _id,
-       *     conversationId,
-       *     senderId,
-       *     type,
-       *     content,
-       *     ...
-       *   },
-       *   conversation: {...}
-       * }
-       */
+    const messageContent =
+      typeof sentMessage?.content === "string"
+        ? sentMessage.content
+        : trimmedMessage;
 
-      const sentMessage: ApiMessage | undefined =
-        result?.data?.message &&
-        typeof result.data.message === "object"
-          ? result.data.message
-          : undefined;
+    const messageTime =
+      sentMessage?.createdAt ||
+      sentMessage?.sentAt ||
+      new Date().toISOString();
 
-      const messageContent =
-        typeof sentMessage?.content === "string"
-          ? sentMessage.content
-          : trimmedMessage;
+    const newMessage: Message = {
+      id: sentMessage?._id || `local-${Date.now()}`,
+      text: messageContent,
+      time: new Date(messageTime).toLocaleTimeString([], {
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      sender: "me",
+    };
 
-      const messageTime =
-        sentMessage?.createdAt ||
-        sentMessage?.sentAt ||
-        new Date().toISOString();
+    setMessages((previousMessages) => [
+      ...previousMessages,
+      newMessage,
+    ]);
 
-      const newMessage: Message = {
-        id:
-          sentMessage?._id ||
-          `local-${Date.now()}`,
-        text: messageContent,
-        time: new Date(
-          messageTime
-        ).toLocaleTimeString([], {
-          hour: "2-digit",
-          minute: "2-digit",
-        }),
-        sender: "me",
-      };
+    setMessageText("");
+  } catch (err: any) {
+    console.error("SEND MESSAGE ERROR:", err);
 
-      setMessages((previousMessages) => [
-        ...previousMessages,
-        newMessage,
-      ]);
-
-      setMessageText("");
-    } catch (err) {
-      console.error(
-        "SEND MESSAGE ERROR:",
-        err
-      );
-
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Failed to send message."
-      );
-    } finally {
-      setSending(false);
-    }
-  };
+    setError(
+      err.response?.data?.message ||
+        "Failed to send message."
+    );
+  } finally {
+    setSending(false);
+  }
+};
 
   const handleKeyDown = (
     event: React.KeyboardEvent<HTMLInputElement>
@@ -336,11 +278,17 @@ export default function ChatPage() {
   return (
     <div className="flex min-h-screen bg-[#F8FAFA]">
       {/* Sidebar */}
-      <ArtisanSidebar />
+      <ArtisanSidebar
+  isOpen={isSidebarOpen}
+  onClose={() => setIsSidebarOpen(false)}
+/>
 
       {/* Main Content */}
       <main className="min-w-0 flex-1">
-        <ArtisanHeader />
+       <ArtisanSidebar
+  isOpen={isSidebarOpen}
+  onClose={() => setIsSidebarOpen(false)}
+/>
 
         <div className="flex min-h-[calc(100vh-76px)] flex-col px-8 pb-8 pt-10 md:px-12">
           {/* Page Title */}

@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import clientApi from "../../services/clientApi";
 import {
   Bell,
   CheckCheck,
@@ -8,7 +9,7 @@ import {
   WalletCards,
 } from "lucide-react";
 
-const API_BASE_URL = "https://backend-talentloop.onrender.com/api/v1";
+
 
 type NotificationType = "job" | "message" | "commission";
 
@@ -105,144 +106,102 @@ export default function NotificationPage() {
     return "job";
   };
 
-  const fetchNotifications = async () => {
-    try {
-      setLoading(true);
-      setError("");
+ const fetchNotifications = async () => {
+  try {
+    setLoading(true);
+    setError("");
 
-      const token = localStorage.getItem("accessToken");
+    const token = localStorage.getItem("accessToken");
 
-      if (!token) {
-        setError("You are not authenticated.");
-        return;
-      }
-
-      const response = await fetch(
-        `${API_BASE_URL}/notifications?page=1&limit=20&unreadOnly=false`,
-        {
-          method: "GET",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(`Failed to fetch notifications (${response.status})`);
-      }
-
-      const result: NotificationsResponse = await response.json();
-
-      const mappedNotifications: Notification[] =
-        result.data.notifications.map((notification) => ({
-          id: notification._id,
-          type: normalizeType(notification.type),
-          title: notification.title,
-          description: notification.message,
-          time: formatTime(notification.createdAt),
-          unread: !notification.isRead,
-        }));
-
-      setNotifications(mappedNotifications);
-      setUnreadCount(result.data.unreadCount);
-    } catch (err) {
-      console.error("NOTIFICATIONS ERROR:", err);
-      setError("Unable to load notifications.");
-    } finally {
-      setLoading(false);
+    if (!token) {
+      setError("You are not authenticated.");
+      return;
     }
-  };
+
+    const response = await clientApi.get(
+      "/notifications?page=1&limit=20&unreadOnly=false"
+    );
+
+    const result: NotificationsResponse = response.data;
+
+    const mappedNotifications: Notification[] =
+      result.data.notifications.map((notification) => ({
+        id: notification._id,
+        type: normalizeType(notification.type),
+        title: notification.title,
+        description: notification.message,
+        time: formatTime(notification.createdAt),
+        unread: !notification.isRead,
+      }));
+
+    setNotifications(mappedNotifications);
+    setUnreadCount(result.data.unreadCount);
+  } catch (err) {
+    console.error("NOTIFICATIONS ERROR:", err);
+    setError("Unable to load notifications.");
+  } finally {
+    setLoading(false);
+  }
+};
 
   useEffect(() => {
     fetchNotifications();
   }, []);
 
   const markAllAsRead = async () => {
-    try {
-      const token = localStorage.getItem("accessToken");
+  try {
+    const token = localStorage.getItem("accessToken");
 
-      if (!token) {
-        return;
-      }
-
-      const response = await fetch(
-        `${API_BASE_URL}/notifications/read-all`,
-        {
-          method: "PATCH",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
-
-      if (!response.ok) {
-        throw new Error(
-          `Failed to mark all notifications as read (${response.status})`
-        );
-      }
-
-      setNotifications((current) =>
-        current.map((notification) => ({
-          ...notification,
-          unread: false,
-        }))
-      );
-
-      setUnreadCount(0);
-    } catch (err) {
-      console.error("MARK ALL AS READ ERROR:", err);
-    }
-  };
-
-  const markAsRead = async (id: string) => {
-    const notification = notifications.find(
-      (item) => item.id === id
-    );
-
-    if (!notification || !notification.unread) {
+    if (!token) {
       return;
     }
 
-    try {
-      const token = localStorage.getItem("accessToken");
+    await clientApi.patch("/notifications/read-all");
 
-      if (!token) {
-        return;
-      }
+    setNotifications((current) =>
+      current.map((notification) => ({
+        ...notification,
+        unread: false,
+      }))
+    );
 
-      const response = await fetch(
-        `${API_BASE_URL}/notifications/${id}/read`,
-        {
-          method: "PATCH",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/json",
-          },
-        }
-      );
+    setUnreadCount(0);
+  } catch (err) {
+    console.error("MARK ALL AS READ ERROR:", err);
+  }
+};
 
-      if (!response.ok) {
-        throw new Error(
-          `Failed to mark notification as read (${response.status})`
-        );
-      }
+  const markAsRead = async (id: string) => {
+  const notification = notifications.find(
+    (item) => item.id === id
+  );
 
-      setNotifications((current) =>
-        current.map((notification) =>
-          notification.id === id
-            ? { ...notification, unread: false }
-            : notification
-        )
-      );
+  if (!notification || !notification.unread) {
+    return;
+  }
 
-      setUnreadCount((current) => Math.max(0, current - 1));
-    } catch (err) {
-      console.error("MARK AS READ ERROR:", err);
+  try {
+    const token = localStorage.getItem("accessToken");
+
+    if (!token) {
+      return;
     }
-  };
 
+    await clientApi.patch(`/notifications/${id}/read`);
+
+    setNotifications((current) =>
+      current.map((notification) =>
+        notification.id === id
+          ? { ...notification, unread: false }
+          : notification
+      )
+    );
+
+    setUnreadCount((current) => Math.max(0, current - 1));
+  } catch (err) {
+    console.error("MARK AS READ ERROR:", err);
+  }
+};
   const getIcon = (type: Notification["type"]) => {
     if (type === "message") {
       return (

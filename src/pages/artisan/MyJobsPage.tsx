@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { CheckCircle2, Clock3 } from "lucide-react";
+import clientApi from "../../services/clientApi";
 
 interface Job {
   _id: string;
@@ -20,50 +21,37 @@ export default function MyJobsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const fetchMyJobs = async () => {
-      try {
-        setLoading(true);
-        setError("");
+ 
+useEffect(() => {
+  const fetchMyJobs = async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-        const accessToken = localStorage.getItem("accessToken");
+      const response = await clientApi.get(
+        "/jobs/my-jobs?page=1&limit=20"
+      );
 
-        if (!accessToken) {
-          setError("You are not logged in.");
-          return;
-        }
+      const data = response.data;
 
-        const response = await fetch(
-          "https://backend-talentloop.onrender.com/api/v1/jobs/my-jobs?page=1&limit=20",
-          {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${accessToken}`,
-              Accept: "*/*",
-            },
-          }
-        );
+      console.log("MY JOBS API RESPONSE:", data);
 
-        const data = await response.json();
+      setJobs(data?.data?.data || []);
+    } catch (err: any) {
+      console.error("MY JOBS ERROR:", err);
 
-        console.log("MY JOBS API RESPONSE:", data);
+      setError(
+        err.response?.data?.message ||
+        "Something went wrong while loading your jobs."
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
 
-        if (!response.ok) {
-          setError(data?.message || "Failed to fetch your jobs.");
-          return;
-        }
+  fetchMyJobs();
+}, []);
 
-        setJobs(data?.data?.data || []);
-      } catch (err) {
-        console.error("MY JOBS ERROR:", err);
-        setError("Something went wrong while loading your jobs.");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchMyJobs();
-  }, []);
 
   const getPrice = (job: Job) => {
     const price = job.agreedPrice ?? job.budget;

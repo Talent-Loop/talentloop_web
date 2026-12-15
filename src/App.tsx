@@ -1,6 +1,11 @@
+
+import { useEffect, useState } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
 import type { ReactNode } from "react";
+
+import PageLoader from "./components/common/PageLoader";
+import { subscribeToGlobalLoading } from "./services/globalLoading";
 
 import DashboardLayout from "./layout/DashboardLayout";
 import UserDashboardLayout from "./layout/UserDashboardLayout";
@@ -60,6 +65,18 @@ import UserWorkerProfilePage from "./pages/user/WorkerProfilePage";
 import UserPaymentPage from "./pages/user/UserPaymentPage";
 import RecentActivities from "./pages/user/RecentActivities";
 
+// ================= GLOBAL LOADER =================
+
+function GlobalPageLoading() {
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    return subscribeToGlobalLoading(setLoading);
+  }, []);
+
+  return loading ? <PageLoader /> : null;
+}
+
 // ================= ROUTE PROTECTION =================
 
 function AdminProtectedRoute({ children }: { children: ReactNode }) {
@@ -87,6 +104,9 @@ function UserProtectedRoute({ children }: { children: ReactNode }) {
 export default function App() {
   return (
     <BrowserRouter>
+      {/* Global loading overlay */}
+      <GlobalPageLoading />
+
       <Routes>
         {/* ================= USER / PUBLIC ================= */}
 
@@ -107,36 +127,34 @@ export default function App() {
 
         {/* ================= ARTISAN ================= */}
 
-       {/* ================= ARTISAN ================= */}
+        <Route element={<ArtisanLayout />}>
+          <Route path="/artisan" element={<ArtisanDashboardPage />} />
 
-<Route element={<ArtisanLayout />}>
-  <Route path="/artisan" element={<ArtisanDashboardPage />} />
+          <Route path="/artisan/my-jobs" element={<MyJobsPage />} />
 
-  <Route path="/artisan/my-jobs" element={<MyJobsPage />} />
+          <Route path="/my-jobs/:jobId" element={<JobProgressPage />} />
 
-  <Route path="/my-jobs/:jobId" element={<JobProgressPage />} />
+          <Route path="/artisan/place-bid" element={<PlaceBidPage />} />
 
-  <Route path="/artisan/place-bid" element={<PlaceBidPage />} />
+          <Route
+            path="/my-jobs/update-status"
+            element={<UpdateJobStatusPage />}
+          />
 
-  <Route
-    path="/my-jobs/update-status"
-    element={<UpdateJobStatusPage />}
-  />
+          <Route path="/messages" element={<MessagesPage />} />
 
-  <Route path="/messages" element={<MessagesPage />} />
+          <Route path="/messages/chat" element={<ChatPage />} />
 
-  <Route path="/messages/chat" element={<ChatPage />} />
+          <Route path="/commission" element={<CommissionPage />} />
 
-  <Route path="/commission" element={<CommissionPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
 
-  <Route path="/profile" element={<ProfilePage />} />
+          <Route path="/profile/view" element={<WorkerProfilePage />} />
 
-  <Route path="/profile/view" element={<WorkerProfilePage />} />
+          <Route path="/profile/edit" element={<EditProfilePage />} />
 
-  <Route path="/profile/edit" element={<EditProfilePage />} />
-
-  <Route path="/notification" element={<NotificationPage />} />
-</Route>
+          <Route path="/notification" element={<NotificationPage />} />
+        </Route>
 
         {/* ================= ADMIN ================= */}
 
@@ -200,11 +218,13 @@ export default function App() {
           <Route path="jobs/bids" element={<ViewBidsPage />} />
 
           <Route path="jobs/:id" element={<JobDetailsPage />} />
+
           <Route path="post" element={<PostJobPage />} />
 
           <Route path="messages" element={<UserMessagesPage />} />
 
           <Route path="messages/:id" element={<UserChatPage />} />
+
           <Route path="payment" element={<UserPaymentPage />} />
 
           <Route path="profile" element={<UserProfilePage />} />

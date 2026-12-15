@@ -4,6 +4,11 @@ import axios, {
   type InternalAxiosRequestConfig,
 } from "axios";
 
+import {
+  startGlobalLoading,
+  stopGlobalLoading,
+} from "./globalLoading";
+
 const API_URL = "https://backend-talentloop.onrender.com/api/v1";
 
 const clientApi = axios.create({
@@ -28,14 +33,21 @@ clientApi.interceptors.request.use(
       config.headers.Authorization = `Bearer ${token}`;
     }
 
+    startGlobalLoading();
+
     return config;
   },
 );
 
 clientApi.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    stopGlobalLoading();
+    return response;
+  },
 
   async (error: AxiosError) => {
+    stopGlobalLoading();
+
     const originalRequest = error.config as
       | RetryableRequest
       | undefined;

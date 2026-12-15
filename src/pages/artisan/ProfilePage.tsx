@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import clientApi from "../../services/clientApi";
 import {
   Bell,
   ChevronRight,
@@ -10,8 +11,6 @@ import {
   Camera,
 } from "lucide-react";
 
-const API_BASE_URL =
-  "https://backend-talentloop.onrender.com/api/v1";
 
 type Profile = {
   _id: string;
@@ -62,72 +61,58 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const fetchProfileData = async () => {
-      try {
-        setLoading(true);
-        setError("");
+ useEffect(() => {
+  const fetchProfileData = async () => {
+    try {
+      setLoading(true);
+      setError("");
 
-        const token = localStorage.getItem("accessToken");
+      const token = localStorage.getItem("accessToken");
 
-        if (!token) {
-          setError("You are not authenticated.");
-          return;
-        }
+      if (!token) {
+        setError("You are not authenticated.");
+        return;
+      }
 
-        const [profileResponse, unreadResponse] = await Promise.all([
-          fetch(`${API_BASE_URL}/profile/me`, {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "Content-Type": "application/json",
-            },
+      const [profileResponse, unreadResponse] = await Promise.all([
+        clientApi.get("/profile/me"),
+
+        clientApi
+          .get("/notifications/unread-count")
+          .catch((err) => {
+            console.error("UNREAD COUNT ERROR:", err);
+            return null;
           }),
+      ]);
 
-          fetch(`${API_BASE_URL}/notifications/unread-count`, {
-            method: "GET",
-            headers: {
-              Authorization: `Bearer ${token}`,
-              "Content-Type": "application/json",
-            },
-          }),
-        ]);
+      const profileResult: ProfileResponse = profileResponse.data;
 
-        if (!profileResponse.ok) {
-          throw new Error(
-            `Failed to fetch profile (${profileResponse.status})`
+      setProfile(profileResult.data);
+
+      if (unreadResponse) {
+        const unreadResult: UnreadCountResponse =
+          unreadResponse.data;
+
+        if (typeof unreadResult.data === "number") {
+          setUnreadCount(unreadResult.data);
+        } else {
+          setUnreadCount(
+            unreadResult.data?.unreadCount ??
+              unreadResult.data?.count ??
+              0
           );
         }
-
-        const profileResult: ProfileResponse =
-          await profileResponse.json();
-
-        setProfile(profileResult.data);
-
-        if (unreadResponse.ok) {
-          const unreadResult: UnreadCountResponse =
-            await unreadResponse.json();
-
-          if (typeof unreadResult.data === "number") {
-            setUnreadCount(unreadResult.data);
-          } else {
-            setUnreadCount(
-              unreadResult.data?.unreadCount ??
-                unreadResult.data?.count ??
-                0
-            );
-          }
-        }
-      } catch (err) {
-        console.error("PROFILE ERROR:", err);
-        setError("Unable to load profile.");
-      } finally {
-        setLoading(false);
       }
-    };
+    } catch (err) {
+      console.error("PROFILE ERROR:", err);
+      setError("Unable to load profile.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-    fetchProfileData();
-  }, []);
+  fetchProfileData();
+}, []);
 
   const locationText = profile?.location
     ? [profile.location.city, profile.location.country]
