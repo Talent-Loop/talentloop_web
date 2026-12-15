@@ -35,8 +35,9 @@ useEffect(() => {
       const data = response.data;
 
       console.log("MY JOBS API RESPONSE:", data);
+      console.log("NESTED JOBS DATA:", data.data);
 
-      setJobs(data?.data?.data || []);
+      setJobs(data?.data?.jobs?.data || []);
     } catch (err: any) {
       console.error("MY JOBS ERROR:", err);
 
