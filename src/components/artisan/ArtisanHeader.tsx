@@ -1,6 +1,14 @@
 
 import { useEffect, useRef, useState } from "react";
-import { Bell, Search, X } from "lucide-react";
+import {
+  Bell,
+  Search,
+  X,
+  ChevronDown,
+  UserRound,
+  Pencil,
+  LogOut,
+} from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
 import clientApi from "../../services/clientApi";
 
@@ -27,6 +35,7 @@ const getReadableValue = (value: unknown): string => {
 
   if (value && typeof value === "object") {
     const item = value as Record<string, unknown>;
+
     return String(
       item.name ?? item.title ?? item.city ?? item.address ?? ""
     );
@@ -43,6 +52,7 @@ export default function ArtisanHeader({
   const location = useLocation();
 
   const [unreadCount, setUnreadCount] = useState(0);
+
   const [searchTerm, setSearchTerm] = useState("");
   const [showResults, setShowResults] = useState(false);
 
@@ -51,7 +61,10 @@ export default function ArtisanHeader({
   const [jobsLoaded, setJobsLoaded] = useState(false);
   const [jobsError, setJobsError] = useState(false);
 
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
+
   const jobsRequestRef = useRef<Promise<void> | null>(null);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
 
   // Fetch unread notification count
   useEffect(() => {
@@ -59,7 +72,10 @@ export default function ArtisanHeader({
 
     const fetchUnreadCount = async () => {
       try {
-        const response = await clientApi.get("/notifications/unread-count");
+        const response = await clientApi.get(
+          "/notifications/unread-count"
+        );
+
         const data = response.data?.data ?? response.data;
 
         const count =
@@ -71,7 +87,10 @@ export default function ArtisanHeader({
           setUnreadCount(count);
         }
       } catch (error) {
-        console.error("Failed to fetch unread notifications:", error);
+        console.error(
+          "Failed to fetch unread notifications:",
+          error
+        );
       }
     };
 
@@ -126,7 +145,10 @@ export default function ArtisanHeader({
   // Search through actual job data
   const filteredJobs = jobs.filter((job) => {
     const searchableText = JSON.stringify(job).toLowerCase();
-    return searchableText.includes(searchTerm.trim().toLowerCase());
+
+    return searchableText.includes(
+      searchTerm.trim().toLowerCase()
+    );
   });
 
   const handleSearchSelect = (job: ArtisanJob) => {
@@ -145,6 +167,45 @@ export default function ArtisanHeader({
     setShowResults(false);
   };
 
+  // Close profile menu when clicking outside or pressing Escape
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        profileMenuRef.current &&
+        !profileMenuRef.current.contains(event.target as Node)
+      ) {
+        setShowProfileMenu(false);
+      }
+    };
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setShowProfileMenu(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleEscape);
+
+    return () => {
+      document.removeEventListener(
+        "mousedown",
+        handleClickOutside
+      );
+
+      document.removeEventListener("keydown", handleEscape);
+    };
+  }, []);
+
+  // Sign out
+  const handleLogout = () => {
+    localStorage.removeItem("accessToken");
+    localStorage.removeItem("refreshToken");
+
+    setShowProfileMenu(false);
+    navigate("/login");
+  };
+
   return (
     <header className="flex h-[78px] w-full items-center gap-3 px-4 sm:gap-5 sm:px-6 lg:px-8">
       {/* Mobile Hamburger */}
@@ -157,17 +218,25 @@ export default function ArtisanHeader({
       >
         <span
           className={`absolute h-[2px] w-6 rounded-full bg-current transition-all duration-300 ${
-            isMenuOpen ? "translate-y-0 rotate-45" : "-translate-y-[7px]"
+            isMenuOpen
+              ? "translate-y-0 rotate-45"
+              : "-translate-y-[7px]"
           }`}
         />
+
         <span
           className={`absolute h-[2px] w-6 rounded-full bg-current transition-all duration-200 ${
-            isMenuOpen ? "scale-x-0 opacity-0" : "scale-x-100 opacity-100"
+            isMenuOpen
+              ? "scale-x-0 opacity-0"
+              : "scale-x-100 opacity-100"
           }`}
         />
+
         <span
           className={`absolute h-[2px] w-6 rounded-full bg-current transition-all duration-300 ${
-            isMenuOpen ? "translate-y-0 -rotate-45" : "translate-y-[7px]"
+            isMenuOpen
+              ? "translate-y-0 -rotate-45"
+              : "translate-y-[7px]"
           }`}
         />
       </button>
@@ -187,7 +256,9 @@ export default function ArtisanHeader({
             setShowResults(true);
           }}
           onFocus={() => {
-            if (searchTerm.trim()) setShowResults(true);
+            if (searchTerm.trim()) {
+              setShowResults(true);
+            }
           }}
           onKeyDown={(e) => {
             if (e.key === "Escape") {
@@ -195,12 +266,12 @@ export default function ArtisanHeader({
             }
 
             if (e.key === "Enter") {
-  const firstJob = filteredJobs[0];
+              const firstJob = filteredJobs[0];
 
-  if (firstJob) {
-    handleSearchSelect(firstJob);
-  }
-}
+              if (firstJob) {
+                handleSearchSelect(firstJob);
+              }
+            }
           }}
           placeholder="Search jobs by title, location, service or status..."
           className="h-12 w-full rounded-full border border-[#D9DEDF] bg-transparent pl-11 pr-10 text-sm text-[#17324D] outline-none placeholder:text-[#9AA1A5] focus:border-[#1C5B7E] sm:pr-5"
@@ -271,7 +342,7 @@ export default function ArtisanHeader({
         )}
       </div>
 
-      {/* Right side */}
+      {/* Right Side */}
       <div className="ml-1 flex shrink-0 items-center gap-2 sm:ml-4 sm:gap-5 lg:ml-8">
         {/* Notification */}
         <button
@@ -293,19 +364,94 @@ export default function ArtisanHeader({
           )}
         </button>
 
-        {/* User */}
-        <button
-          type="button"
-          className="flex shrink-0 items-center gap-2 rounded-full bg-white px-2 py-2 shadow-sm sm:gap-3 sm:px-3"
-        >
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#17324D] text-xs font-semibold text-white">
-            DE
-          </div>
+        {/* User Profile Dropdown */}
+        <div className="relative shrink-0" ref={profileMenuRef}>
+          <button
+            type="button"
+            onClick={() =>
+              setShowProfileMenu((previous) => !previous)
+            }
+            aria-expanded={showProfileMenu}
+            aria-label="Open profile menu"
+            className="flex items-center gap-2 rounded-full bg-white px-2 py-2 shadow-sm transition hover:bg-[#F2F6F8] sm:gap-3 sm:px-3"
+          >
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#17324D] text-xs font-semibold text-white">
+              DE
+            </div>
 
-          <span className="hidden whitespace-nowrap text-sm font-medium text-[#17324D] sm:inline">
-            Dave Ejike
-          </span>
-        </button>
+            <span className="hidden whitespace-nowrap text-sm font-medium text-[#17324D] sm:inline">
+              Dave Ejike
+            </span>
+
+            <ChevronDown
+              size={16}
+              className={`hidden text-[#71818A] transition-transform duration-200 sm:block ${
+                showProfileMenu ? "rotate-180" : ""
+              }`}
+            />
+          </button>
+
+          {showProfileMenu && (
+            <div className="absolute right-0 top-[55px] z-50 w-[235px] overflow-hidden rounded-xl border border-[#E5E9EC] bg-white shadow-xl">
+              {/* User Information */}
+              <div className="border-b border-[#EDF0F2] px-4 py-4">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#17324D] text-sm font-semibold text-white">
+                    DE
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-[#17324D]">
+                      Dave Ejike
+                    </p>
+
+                    <p className="text-xs text-gray-500">
+                      Professional Account
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* View Profile */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowProfileMenu(false);
+                  navigate("/profile/view");
+                }}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-[#344B5A] transition hover:bg-[#F2F6F8]"
+              >
+                <UserRound size={17} />
+                View Profile
+              </button>
+
+              {/* Edit Profile */}
+              <button
+                type="button"
+                onClick={() => {
+                  setShowProfileMenu(false);
+                  navigate("/profile/edit");
+                }}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm text-[#344B5A] transition hover:bg-[#F2F6F8]"
+              >
+                <Pencil size={17} />
+                Edit Profile
+              </button>
+
+              <div className="border-t border-[#EDF0F2]" />
+
+              {/* Sign Out */}
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium text-red-500 transition hover:bg-red-50"
+              >
+                <LogOut size={17} />
+                Sign Out
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   );
