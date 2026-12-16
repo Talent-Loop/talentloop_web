@@ -10,6 +10,9 @@ import { subscribeToGlobalLoading } from "./services/globalLoading";
 import DashboardLayout from "./layout/DashboardLayout";
 import UserDashboardLayout from "./layout/UserDashboardLayout";
 import ArtisanLayout from "./layout/ArtisanLayout";
+
+// ================= PUBLIC PAGES =================
+
 import RoleSelectionPage from "./pages/RoleSelectionPage";
 import LandingPage from "./pages/LandingPage";
 import LoginPage from "./pages/LoginPage";
@@ -17,6 +20,12 @@ import AdminLoginPage from "./pages/AdminLoginPage";
 import RegisterUserPage from "./pages/RegisterUserPage";
 import VerifyEmailPage from "./pages/VerifyEmailPage";
 import RegisterProfessionalPage from "./pages/RegisterProfessionalPage";
+import FooterInfoPage from "./pages/FooterInfoPage";
+import SupportPage from "./pages/SupportPage";
+import PublicCategoriesPage from "./pages/PublicCategoriesPage";
+import ProfessionalSearchPage from "./pages/ProfessionalSearchPage";
+
+// ================= ADMIN PAGES =================
 
 import OverviewPage from "./pages/OverviewPage";
 import UsersPage from "./pages/UsersPage";
@@ -29,7 +38,7 @@ import WithdrawalHistoryPage from "./pages/WithdrawalHistoryPage";
 import AgentEarningsReportPage from "./pages/AgentEarningsReportPage";
 import BonusManagementPage from "./pages/BonusManagementPage";
 
-// ================= ARTISAN =================
+// ================= ARTISAN PAGES =================
 
 import ArtisanDashboardPage from "./pages/artisan/ArtisanDashboardPage";
 import PlaceBidPage from "./pages/artisan/PlaceBidPage";
@@ -62,7 +71,6 @@ import UserEditProfilePage from "./pages/user/UserEditProfilePage";
 import UserSecuritySettingsPage from "./pages/user/UserSecuritySettingsPage";
 import UserNotificationsPage from "./pages/user/UserNotificationsPage";
 import UserWorkerProfilePage from "./pages/user/WorkerProfilePage";
-
 import RecentActivities from "./pages/user/RecentActivities";
 
 // ================= GLOBAL LOADER =================
@@ -104,15 +112,18 @@ function UserProtectedRoute({ children }: { children: ReactNode }) {
 export default function App() {
   return (
     <BrowserRouter>
-      {/* Global loading overlay */}
       <GlobalPageLoading />
 
       <Routes>
-        {/* ================= USER / PUBLIC ================= */}
-
-        <Route path="/role-selection" element={<RoleSelectionPage />} />
+        {/* ================= PUBLIC / USER ================= */}
 
         <Route path="/" element={<LandingPage />} />
+        <Route
+  path="/professionals"
+  element={<ProfessionalSearchPage />}
+/>
+
+        <Route path="/role-selection" element={<RoleSelectionPage />} />
 
         <Route path="/login" element={<LoginPage />} />
 
@@ -124,6 +135,30 @@ export default function App() {
         />
 
         <Route path="/verify-email" element={<VerifyEmailPage />} />
+
+        {/* ================= FOOTER INFORMATION PAGES ================= */}
+
+        <Route path="/about" element={<FooterInfoPage />} />
+
+        <Route path="/contact" element={<SupportPage />} />
+
+        <Route path="/faqs" element={<FooterInfoPage />} />
+
+        <Route path="/privacy-policy" element={<FooterInfoPage />} />
+
+        <Route path="/terms" element={<FooterInfoPage />} />
+
+        <Route path="/verification" element={<FooterInfoPage />} />
+
+        <Route path="/success-stories" element={<FooterInfoPage />} />
+
+        <Route path="/resources" element={<FooterInfoPage />} />
+
+        <Route path="/find-professionals" element={<FooterInfoPage />} />
+
+        <Route path="/safety-tips" element={<FooterInfoPage />} />
+
+        <Route path="/categories" element={<PublicCategoriesPage />} />
 
         {/* ================= ARTISAN ================= */}
 
@@ -224,8 +259,6 @@ export default function App() {
           <Route path="messages" element={<UserMessagesPage />} />
 
           <Route path="messages/:id" element={<UserChatPage />} />
-
-         
 
           <Route path="profile" element={<UserProfilePage />} />
 
