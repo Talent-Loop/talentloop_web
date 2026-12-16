@@ -62,7 +62,7 @@ import UserEditProfilePage from "./pages/user/UserEditProfilePage";
 import UserSecuritySettingsPage from "./pages/user/UserSecuritySettingsPage";
 import UserNotificationsPage from "./pages/user/UserNotificationsPage";
 import UserWorkerProfilePage from "./pages/user/WorkerProfilePage";
-import UserPaymentPage from "./pages/user/UserPaymentPage";
+
 import RecentActivities from "./pages/user/RecentActivities";
 
 // ================= GLOBAL LOADER =================
@@ -225,7 +225,7 @@ export default function App() {
 
           <Route path="messages/:id" element={<UserChatPage />} />
 
-          <Route path="payment" element={<UserPaymentPage />} />
+         
 
           <Route path="profile" element={<UserProfilePage />} />
 
