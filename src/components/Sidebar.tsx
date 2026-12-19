@@ -7,7 +7,6 @@ import {
   FiFileText,
   FiHome,
   FiUsers,
-  FiCheckCircle,
   FiDollarSign,
   FiList,
   FiCreditCard,
@@ -15,6 +14,8 @@ import {
   FiClipboard,
   FiGift,
 } from "react-icons/fi";
+
+import crafftikloopLogo from "../assets/crafftikloop-logo.png";
 
 interface SidebarLink {
   label: string;
@@ -75,16 +76,18 @@ const links: SidebarLink[] = [
 export default function Sidebar({ isOpen, onClose }: SidebarProps) {
   return (
     <aside
-     className={`fixed inset-y-0 left-0 z-[70] flex h-screen w-56 flex-col overflow-hidden border-r border-white/10 bg-[#10344D] text-white shadow-xl transition-transform duration-300 ease-in-out md:sticky md:top-0 md:flex md:h-auto md:min-h-screen md:self-stretch md:shrink-0 md:translate-x-0 md:shadow-none ${
-  isOpen ? "translate-x-0" : "-translate-x-full"
-}`}
+      className={`fixed inset-y-0 left-0 z-[70] flex h-screen w-56 flex-col overflow-hidden border-r border-white/10 bg-[#10344D] text-white shadow-xl transition-transform duration-300 ease-in-out md:sticky md:top-0 md:flex md:h-auto md:min-h-screen md:self-stretch md:shrink-0 md:translate-x-0 md:shadow-none ${
+        isOpen ? "translate-x-0" : "-translate-x-full"
+      }`}
     >
       {/* Logo */}
       <div className="shrink-0 px-6 py-6 md:py-5">
         <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#1B4866]">
-            <FiCheckCircle className="h-6 w-6 text-white" />
-          </div>
+          <img
+            src={crafftikloopLogo}
+            alt="Crafftikloop"
+            className="h-11 w-11 rounded-xl object-contain"
+          />
 
           <div>
             <h2 className="text-base font-bold leading-none text-white">
@@ -92,7 +95,7 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
             </h2>
 
             <p className="mt-1 text-[10px] font-medium uppercase tracking-[0.15em] text-slate-300">
-              Talent Loop Management
+              Crafftik Loop Management
             </p>
           </div>
         </div>

@@ -1,12 +1,11 @@
 
 import { NavLink } from "react-router-dom";
+import crafftikloopLogo from "../../assets/crafftikloop-logo.png";
 
 import {
-  FiShield,
   FiGrid,
   FiBriefcase,
   FiMessageSquare,
-  FiCreditCard,
   FiBell,
   FiUser,
 } from "react-icons/fi";
@@ -15,7 +14,6 @@ const links = [
   { label: "Dashboard", to: "/dashboard", icon: FiGrid },
   { label: "My Jobs", to: "/dashboard/jobs", icon: FiBriefcase },
   { label: "Messages", to: "/dashboard/messages", icon: FiMessageSquare },
-  { label: "Payment", to: "/dashboard/payment", icon: FiCreditCard },
   { label: "Notification", to: "/dashboard/notifications", icon: FiBell },
   { label: "Profile", to: "/dashboard/profile", icon: FiUser },
 ];
@@ -26,13 +24,17 @@ export default function UserSidebar() {
       {/* Logo */}
       <div className="flex h-[80px] flex-shrink-0 items-center border-b border-white/10 px-5">
         <div className="flex items-center gap-[9px]">
-          <div className="flex h-[31px] w-[31px] items-center justify-center rounded-[6px] bg-[#175071]">
-            <FiShield className="h-[19px] w-[19px] text-white" strokeWidth={2} />
+          <div className="flex h-[35px] w-[35px] flex-shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/20 bg-[#1B4866] p-1">
+            <img
+              src={crafftikloopLogo}
+              alt="Crafftikloop"
+              className="h-full w-full rounded-full object-contain"
+            />
           </div>
 
           <div className="flex flex-col">
             <h1 className="font-['Montserrat'] text-[14px] font-semibold leading-4 text-white">
-              TALENTLOOP
+              CRAFFTIKLOOP
             </h1>
 
             <p className="mt-[2px] font-['Montserrat'] text-[9px] font-medium leading-[11px] tracking-[0.02em] text-[#B8C8D2]">

@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import crafftikloopLogo from "../../assets/crafftikloop-logo.png";
 import {
   Bell,
   BriefcaseBusiness,
@@ -7,7 +8,6 @@ import {
   Mail,
   User,
   WalletCards,
-  ShieldCheck,
   X,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router-dom";
@@ -47,7 +47,6 @@ export default function ArtisanSidebar({
     location.pathname === "/messages/chat";
 
   const isCommissionActive = location.pathname === "/commission";
-
   const isNotificationActive = location.pathname === "/notification";
 
   const isProfileActive =
@@ -75,13 +74,17 @@ export default function ArtisanSidebar({
         {/* Logo */}
         <div className="mb-10 flex shrink-0 items-center justify-between px-2">
           <div className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-white/10">
-              <ShieldCheck size={20} className="text-white" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/20 bg-[#1B4866] p-1">
+              <img
+                src={crafftikloopLogo}
+                alt="Crafftikloop"
+                className="h-full w-full rounded-full object-contain"
+              />
             </div>
 
             <div>
               <h1 className="text-[15px] font-bold tracking-wide text-white">
-                TALENTLOOP
+                CRAFFTIKLOOP
               </h1>
 
               <p className="mt-0.5 text-[8px] font-medium tracking-wide text-white/60">
@@ -103,7 +106,6 @@ export default function ArtisanSidebar({
 
         {/* Navigation */}
         <nav className="flex shrink-0 flex-col gap-2">
-          {/* Dashboard */}
           <button
             type="button"
             onClick={() => goTo("/artisan")}
@@ -117,7 +119,6 @@ export default function ArtisanSidebar({
             <span>Dashboard</span>
           </button>
 
-          {/* My Jobs */}
           <button
             type="button"
             onClick={() => goTo("/artisan/my-jobs")}
@@ -131,7 +132,6 @@ export default function ArtisanSidebar({
             <span>My Jobs</span>
           </button>
 
-          {/* Messages */}
           <button
             type="button"
             onClick={() => goTo("/messages")}
@@ -145,7 +145,6 @@ export default function ArtisanSidebar({
             <span>Messages</span>
           </button>
 
-          {/* Commission */}
           <button
             type="button"
             onClick={() => goTo("/commission")}
@@ -159,7 +158,6 @@ export default function ArtisanSidebar({
             <span>Commission</span>
           </button>
 
-          {/* Notification */}
           <button
             type="button"
             onClick={() => goTo("/notification")}
@@ -173,7 +171,6 @@ export default function ArtisanSidebar({
             <span>Notification</span>
           </button>
 
-          {/* Profile */}
           <button
             type="button"
             onClick={() => goTo("/profile")}
@@ -190,7 +187,6 @@ export default function ArtisanSidebar({
 
         {/* User */}
         <div className="mt-auto flex shrink-0 items-center gap-3 border-t border-white/10 px-2 pt-5">
-          {/* Profile Photo */}
           {profilePhoto ? (
             <img
               src={profilePhoto}

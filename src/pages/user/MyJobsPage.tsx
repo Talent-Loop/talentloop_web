@@ -244,9 +244,9 @@ export default function MyJobsPage() {
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, ease: "easeOut" }}
-      className="relative min-h-[1117px] w-full overflow-x-hidden bg-[#F0F4F2]"
+      className="relative min-h-[1117px] w-full max-w-full overflow-x-hidden bg-[#F0F4F2]"
     >
-      <div className="relative min-h-[1117px] w-full max-w-[1179px] bg-[#F7FAF9]">
+      <div className="relative min-h-[1117px] w-full max-w-[1179px] overflow-x-hidden bg-[#F7FAF9]">
 
         {/* PAGE TITLE */}
         <motion.h1
@@ -270,9 +270,7 @@ export default function MyJobsPage() {
           className="
             absolute left-[10px] right-[10px] top-[100px]
             flex min-h-[40px] w-auto flex-wrap items-center
-            gap-[10px] lg:left-[10px] lg:right-auto
-            lg:top-[140px] lg:h-[40px] lg:w-[1108px]
-            lg:flex-nowrap lg:gap-[16px]
+            gap-[10px] lg:top-[140px] lg:gap-[16px]
           "
         >
           {filters.map((filter) => {
@@ -289,7 +287,7 @@ export default function MyJobsPage() {
                 className={`
                   flex h-[40px] shrink-0 items-center justify-center rounded-[10px]
                   border px-[16px] font-['Montserrat'] text-[11px]
-                  font-semibold transition-colors duration-200 lg:px-[34px] lg:text-[12px]
+                  font-semibold transition-colors duration-200 lg:px-[24px] lg:text-[12px]
                   ${
                     active
                       ? "border-[#DCE4E9] bg-[#DCE4E9] text-[#1E293B]"
@@ -308,7 +306,7 @@ export default function MyJobsPage() {
           className="
             absolute left-[10px] right-[10px] top-[200px]
             flex w-auto flex-col gap-[10px]
-            lg:left-[10px] lg:right-auto lg:top-[220px] lg:w-screen
+            lg:top-[220px]
           "
         >
           <AnimatePresence mode="wait">
@@ -363,7 +361,7 @@ export default function MyJobsPage() {
                 key={activeFilter}
                 initial="hidden"
                 animate="visible"
-                className="flex flex-col gap-[10px]"
+                className="flex w-full min-w-0 flex-col gap-[10px]"
                 transition={{
                   staggerChildren: 0.08,
                   delayChildren: 0.05,
@@ -391,15 +389,15 @@ export default function MyJobsPage() {
                       }}
                       whileTap={{ scale: 0.995 }}
                       className="
-                        relative flex h-[86px] w-full flex-shrink-0
-                        cursor-pointer flex-col items-start rounded-[10px]
-                        bg-white px-[16px] pt-[12px] text-left
+                        relative flex h-[86px] w-full max-w-[1000px] min-w-0
+                        flex-shrink-0 cursor-pointer flex-col items-start
+                        rounded-[10px] bg-white px-[16px] pt-[12px] text-left
                         shadow-[0px_4px_6px_-5px_#0000001F]
-                        lg:w-[1000px]
                       "
                     >
                       <span
                         className="
+                          max-w-[calc(100%-105px)] truncate
                           font-['Montserrat'] text-[16px] font-semibold
                           leading-[20px] text-[#111827]
                         "
@@ -409,7 +407,8 @@ export default function MyJobsPage() {
 
                       <span
                         className="
-                          mt-[5px] font-['Montserrat'] text-[12px]
+                          mt-[5px] max-w-full truncate
+                          font-['Montserrat'] text-[12px]
                           font-normal leading-[17px] text-[#737373]
                         "
                       >
@@ -417,8 +416,8 @@ export default function MyJobsPage() {
                       </span>
 
                       {job.worker ? (
-                        <div className="mt-[3px] flex items-center gap-[7px]">
-                          <div className="flex h-[16px] w-[16px] items-center justify-center rounded-full bg-[#164D6F] text-[7px] font-semibold text-white">
+                        <div className="mt-[3px] flex min-w-0 items-center gap-[7px]">
+                          <div className="flex h-[16px] w-[16px] shrink-0 items-center justify-center rounded-full bg-[#164D6F] text-[7px] font-semibold text-white">
                             {job.worker
                               .split(" ")
                               .map((part) => part[0])
@@ -427,11 +426,11 @@ export default function MyJobsPage() {
                               .toUpperCase()}
                           </div>
 
-                          <span className="font-['Montserrat'] text-[11px] font-medium text-[#5F6368]">
+                          <span className="truncate font-['Montserrat'] text-[11px] font-medium text-[#5F6368]">
                             {job.worker}
                           </span>
 
-                          <ShieldCheck className="h-[13px] w-[13px] fill-[#1267D6] text-[#1267D6]" />
+                          <ShieldCheck className="h-[13px] w-[13px] shrink-0 fill-[#1267D6] text-[#1267D6]" />
                         </div>
                       ) : (
                         <span

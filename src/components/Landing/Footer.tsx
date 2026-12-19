@@ -18,7 +18,7 @@ export default function Footer() {
         {/* Brand */}
         <div className="text-center">
           <h2 className="text-4xl font-bold tracking-wide">
-            TALENTLOOP
+         Crafftikloop
           </h2>
 
           <p className="mx-auto mt-4 max-w-2xl text-lg text-white/70">
@@ -143,7 +143,7 @@ export default function Footer() {
               href="mailto:support@talentloop.ng"
               className="text-white/70 hover:text-white"
             >
-              support@talentloop.ng
+              support@crafftikloop.com.ng
             </a>
           </p>
 
@@ -152,7 +152,7 @@ export default function Footer() {
           </p>
 
           <p className="mt-10 text-sm text-white/50">
-            © 2026 TalentLoop. All Rights Reserved.
+            © 2026 crafftikloop. All Rights Reserved.
           </p>
         </div>
       </div>

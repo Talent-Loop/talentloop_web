@@ -73,8 +73,8 @@ export default function UserDashboardLayout() {
         />
 
         {/* Page content */}
-        <main className="min-w-0 px-3 pt-[80px] sm:px-5 md:px-6">
-          <div className="mx-auto w-full max-w-[1000px] pb-8 sm:pb-10">
+        <main className="min-w-0 w-full overflow-x-clip px-3 pt-[80px] sm:px-5 md:px-6">
+          <div className="mx-auto w-full min-w-0 max-w-[1000px] overflow-x-clip pb-8 sm:pb-10">
             <Outlet />
           </div>
         </main>

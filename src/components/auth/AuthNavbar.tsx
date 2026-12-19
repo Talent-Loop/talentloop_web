@@ -9,7 +9,7 @@ export default function AuthNavbar() {
           to="/"
           className="shrink-0 text-lg font-bold tracking-wide text-white sm:text-[28px]"
         >
-          TALENTLOOP
+CRAFFTIKLOOP
         </Link>
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-6">

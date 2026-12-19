@@ -1,3 +1,6 @@
+
+import { motion } from "framer-motion";
+
 import {
   Area,
   AreaChart,
@@ -130,54 +133,172 @@ const volumeData: VolumeData[] = [
   { month: "Jul", volume: 35 },
 ];
 
+const hoverEffect = {
+  y: -5,
+  boxShadow: "0px 12px 28px rgba(15, 23, 42, 0.12)",
+};
+
+const hoverTransition = {
+  type: "spring" as const,
+  stiffness: 300,
+  damping: 20,
+};
+
 export default function OverviewPage() {
   return (
     <section className="space-y-6">
+      {/* Statistics Cards */}
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
         {stats.map((item) => (
-          <StatCard
+          <motion.div
             key={item.title}
-            title={item.title}
-            value={item.value}
-            label={item.label}
-            Icon={item.Icon}
-          />
+            whileHover={hoverEffect}
+            transition={hoverTransition}
+            className="h-full rounded-xl"
+          >
+            <StatCard
+              title={item.title}
+              value={item.value}
+              label={item.label}
+              Icon={item.Icon}
+            />
+          </motion.div>
         ))}
       </div>
 
+      {/* Analytics Charts */}
       <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
+        <motion.div
+          whileHover={hoverEffect}
+          transition={hoverTransition}
+          className="rounded-xl"
+        >
+          <ChartPanel
+            label="Analytics"
+            title="User growth"
+          >
+            <p className="mb-6 text-sm text-slate-500">
+              Cumulative platform sign-ups, last 7 months
+            </p>
+
+            <div className="h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={growthData}>
+                  <defs>
+                    <linearGradient
+                      id="growthGradient"
+                      x1="0"
+                      y1="0"
+                      x2="0"
+                      y2="1"
+                    >
+                      <stop
+                        offset="0%"
+                        stopColor="#24364B"
+                        stopOpacity={0.25}
+                      />
+                      <stop
+                        offset="100%"
+                        stopColor="#24364B"
+                        stopOpacity={0}
+                      />
+                    </linearGradient>
+                  </defs>
+
+                  <CartesianGrid
+                    stroke="#E5E7EB"
+                    vertical={false}
+                  />
+
+                  <XAxis
+                    dataKey="month"
+                    axisLine={false}
+                    tickLine={false}
+                  />
+
+                  <YAxis
+                    axisLine={false}
+                    tickLine={false}
+                  />
+
+                  <Tooltip />
+
+                  <Area
+                    type="monotone"
+                    dataKey="users"
+                    stroke="#24364B"
+                    fill="url(#growthGradient)"
+                    strokeWidth={3}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </ChartPanel>
+        </motion.div>
+
+        <motion.div
+          whileHover={hoverEffect}
+          transition={hoverTransition}
+          className="rounded-xl"
+        >
+          <ChartPanel
+            label="Performance"
+            title="Approval split"
+          >
+            <p className="mb-6 text-sm text-slate-500">
+              Last 30 days
+            </p>
+
+            <div className="h-80">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={approvalData}
+                    innerRadius={70}
+                    outerRadius={100}
+                    dataKey="value"
+                  >
+                    <Cell fill="#24364B" />
+                    <Cell fill="#EF4444" />
+                  </Pie>
+
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+
+            <div className="flex justify-center gap-8 text-sm font-semibold text-slate-700">
+              <div className="flex items-center gap-2">
+                <span className="h-3 w-3 rounded-full bg-green-500" />
+                <span>Approved</span>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="h-3 w-3 rounded-full bg-red-500" />
+                <span>Rejected</span>
+              </div>
+            </div>
+          </ChartPanel>
+        </motion.div>
+      </div>
+
+      {/* Transaction Volume */}
+      <motion.div
+        whileHover={hoverEffect}
+        transition={hoverTransition}
+        className="rounded-xl"
+      >
         <ChartPanel
-          label="Analytics"
-          title="User growth"
+          label="Finance"
+          title="Transaction volume"
         >
           <p className="mb-6 text-sm text-slate-500">
-            Cumulative platform sign-ups, last 7 months
+            Monthly GMV in ₦ millions
           </p>
 
           <div className="h-80">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={growthData}>
-                <defs>
-                  <linearGradient
-                    id="growthGradient"
-                    x1="0"
-                    y1="0"
-                    x2="0"
-                    y2="1"
-                  >
-                    <stop
-                      offset="0%"
-                      stopColor="#24364B"
-                      stopOpacity={0.25}
-                    />
-                    <stop
-                      offset="100%"
-                      stopColor="#24364B"
-                      stopOpacity={0}
-                    />
-                  </linearGradient>
-                </defs>
-
+              <BarChart data={volumeData}>
                 <CartesianGrid
                   stroke="#E5E7EB"
                   vertical={false}
@@ -196,96 +317,16 @@ export default function OverviewPage() {
 
                 <Tooltip />
 
-                <Area
-                  type="monotone"
-                  dataKey="users"
-                  stroke="#24364B"
-                  fill="url(#growthGradient)"
-                  strokeWidth={3}
+                <Bar
+                  dataKey="volume"
+                  fill="#24364B"
+                  radius={[8, 8, 0, 0]}
                 />
-              </AreaChart>
+              </BarChart>
             </ResponsiveContainer>
           </div>
         </ChartPanel>
-
-        <ChartPanel
-          label="Performance"
-          title="Approval split"
-        >
-          <p className="mb-6 text-sm text-slate-500">
-            Last 30 days
-          </p>
-
-          <div className="h-80">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={approvalData}
-                  innerRadius={70}
-                  outerRadius={100}
-                  dataKey="value"
-                >
-                  <Cell fill="#24364B" />
-                  <Cell fill="#EF4444" />
-                </Pie>
-
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-
-          <div className="flex justify-center gap-8 text-sm font-semibold text-slate-700">
-            <div className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded-full bg-green-500" />
-              <span>Approved</span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded-full bg-red-500" />
-              <span>Rejected</span>
-            </div>
-          </div>
-        </ChartPanel>
-      </div>
-
-      <ChartPanel
-        label="Finance"
-        title="Transaction volume"
-      >
-        <p className="mb-6 text-sm text-slate-500">
-          Monthly GMV in ₦ millions
-        </p>
-
-        <div className="h-80">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={volumeData}>
-              <CartesianGrid
-                stroke="#E5E7EB"
-                vertical={false}
-              />
-
-              <XAxis
-                dataKey="month"
-                axisLine={false}
-                tickLine={false}
-              />
-
-              <YAxis
-                axisLine={false}
-                tickLine={false}
-              />
-
-              <Tooltip />
-
-              <Bar
-                dataKey="volume"
-                fill="#24364B"
-                radius={[8, 8, 0, 0]}
-              />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </ChartPanel>
+      </motion.div>
     </section>
   );
 }
