@@ -9,12 +9,13 @@ import {
   FiX,
   FiTrash2,
   FiRefreshCw,
+  FiChevronDown,
+  FiLogOut,
+  FiUser,
 } from "react-icons/fi";
-
-import { getCurrentUser } from "../services/auth";
-import type { User } from "../types/users";
 import axios from "axios";
 
+import { getCurrentUser } from "../services/auth";
 import {
   getNotifications,
   getUnreadNotificationCount,
@@ -23,6 +24,13 @@ import {
   clearAllNotifications,
   type AdminNotification,
 } from "../services/notifications";
+
+interface AdminUser {
+  id?: string;
+  name?: string;
+  email?: string;
+  role?: string;
+}
 
 interface TopbarProps {
   onMenuClick: () => void;
@@ -33,31 +41,43 @@ export default function Topbar({
   onMenuClick,
   isMenuOpen,
 }: TopbarProps) {
-  const [user, setUser] = useState<User | null>(null);
+  const [user, setUser] = useState<AdminUser | null>(null);
   const [search, setSearch] = useState("");
 
-  const [notifications, setNotifications] = useState<
-    AdminNotification[]
-  >([]);
-
+  const [notifications, setNotifications] = useState<AdminNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notificationOpen, setNotificationOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+
   const [loadingNotifications, setLoadingNotifications] = useState(false);
   const [notificationError, setNotificationError] = useState("");
-
   const [actionLoading, setActionLoading] = useState(false);
 
   const notificationRef = useRef<HTMLDivElement>(null);
+  const profileRef = useRef<HTMLDivElement>(null);
 
   // Fetch admin profile
   useEffect(() => {
-    const fetchUser = async (): Promise<void> => {
+    let active = true;
+
+    const fetchUser = async () => {
       try {
         const response = await getCurrentUser();
 
-        console.log("CURRENT USER:", response);
+        if (!active) return;
 
-        setUser(response.data);
+        const userData = response?.data;
+
+        setUser({
+          id: userData?.id,
+          name:
+            userData?.name &&
+            userData.name !== "undefined undefined"
+              ? userData.name
+              : "Admin",
+          email: userData?.email || "",
+          role: userData?.role || "Admin",
+        });
       } catch (error: unknown) {
         console.error("Failed to fetch user:", error);
 
@@ -72,6 +92,10 @@ export default function Topbar({
     };
 
     fetchUser();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Fetch unread notification count
@@ -85,10 +109,22 @@ export default function Topbar({
   };
 
   useEffect(() => {
-    fetchUnreadCount();
+    let active = true;
+
+    getUnreadNotificationCount()
+      .then((count) => {
+        if (active) setUnreadCount(count);
+      })
+      .catch((error) => {
+        console.error("Failed to fetch unread notification count:", error);
+      });
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Fetch notification list
+  // Fetch notifications
   const fetchNotifications = async () => {
     setLoadingNotifications(true);
     setNotificationError("");
@@ -96,8 +132,6 @@ export default function Topbar({
     try {
       const data = await getNotifications(1, 10);
       setNotifications(data);
-
-      // Refresh unread count after loading notifications
       await fetchUnreadCount();
     } catch (error) {
       console.error("Failed to fetch notifications:", error);
@@ -107,8 +141,9 @@ export default function Topbar({
     }
   };
 
-  // Open dropdown and load latest notifications
   const handleNotificationToggle = () => {
+    setProfileOpen(false);
+
     if (notificationOpen) {
       setNotificationOpen(false);
       return;
@@ -118,20 +153,36 @@ export default function Topbar({
     fetchNotifications();
   };
 
-  // Close dropdown when clicking outside
+  // Toggle admin profile dropdown
+  const handleProfileToggle = () => {
+    setNotificationOpen(false);
+    setProfileOpen((previous) => !previous);
+  };
+
+  // Close dropdowns on outside click or Escape
   useEffect(() => {
     const handleOutsideClick = (event: MouseEvent) => {
+      const target = event.target as Node;
+
       if (
         notificationRef.current &&
-        !notificationRef.current.contains(event.target as Node)
+        !notificationRef.current.contains(target)
       ) {
         setNotificationOpen(false);
+      }
+
+      if (
+        profileRef.current &&
+        !profileRef.current.contains(target)
+      ) {
+        setProfileOpen(false);
       }
     };
 
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setNotificationOpen(false);
+        setProfileOpen(false);
       }
     };
 
@@ -191,7 +242,7 @@ export default function Topbar({
     }
   };
 
-  // Clear all notifications
+  // Clear notifications
   const handleClearAll = async () => {
     if (actionLoading || notifications.length === 0) return;
 
@@ -199,7 +250,6 @@ export default function Topbar({
 
     try {
       await clearAllNotifications();
-
       setNotifications([]);
       setUnreadCount(0);
     } catch (error) {
@@ -210,19 +260,22 @@ export default function Topbar({
     }
   };
 
-  const handleLogout = (): void => {
+  const handleLogout = () => {
+    setProfileOpen(false);
     localStorage.removeItem("token");
     window.location.href = "/admin/login";
   };
 
-  const fullName =
-    user ? `${user.firstName} ${user.lastName}` : "";
+  const fullName = user?.name || "Admin";
 
   const initials =
     fullName
-      .split(" ")
-      .map((part: string) => part.charAt(0))
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((part) => part.charAt(0))
       .join("")
+      .slice(0, 2)
       .toUpperCase() || "AD";
 
   const formatNotificationDate = (dateString: string) => {
@@ -239,57 +292,49 @@ export default function Topbar({
   };
 
   return (
-    <div className="mb-5 sm:mb-6">
-      <div className="flex items-center justify-between gap-3 sm:gap-6">
+    <div className="mb-5 w-full min-w-0 sm:mb-6">
+      <div className="flex w-full min-w-0 items-center justify-between gap-2 sm:gap-4">
 
         {/* Mobile Hamburger */}
         <motion.button
           type="button"
           onClick={onMenuClick}
-          aria-label={
-            isMenuOpen
-              ? "Close navigation menu"
-              : "Open navigation menu"
-          }
+          aria-label={isMenuOpen ? "Close navigation menu" : "Open navigation menu"}
           aria-expanded={isMenuOpen}
           whileTap={{ scale: 0.9 }}
-          className="relative flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#17364C] shadow-sm transition-colors hover:bg-slate-50 md:hidden"
+          className="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-[#17364C] shadow-sm transition-colors hover:bg-slate-50 md:hidden"
         >
-          <span className="relative flex h-5 w-6 flex-col items-center justify-center">
+          <span className="relative flex h-5 w-6 items-center justify-center">
             <motion.span
               animate={{
                 rotate: isMenuOpen ? 45 : 0,
                 y: isMenuOpen ? 0 : -7,
               }}
-              transition={{ duration: 0.3, ease: "easeInOut" }}
+              transition={{ duration: 0.3 }}
               className="absolute h-[2px] w-6 rounded-full bg-current"
             />
-
             <motion.span
               animate={{
                 opacity: isMenuOpen ? 0 : 1,
                 scaleX: isMenuOpen ? 0 : 1,
               }}
-              transition={{ duration: 0.2 }}
               className="absolute h-[2px] w-6 rounded-full bg-current"
             />
-
             <motion.span
               animate={{
                 rotate: isMenuOpen ? -45 : 0,
                 y: isMenuOpen ? 0 : 7,
               }}
-              transition={{ duration: 0.3, ease: "easeInOut" }}
+              transition={{ duration: 0.3 }}
               className="absolute h-[2px] w-6 rounded-full bg-current"
             />
           </span>
         </motion.button>
 
         {/* Search */}
-        <div className="hidden flex-1 sm:block">
-          <div className="relative w-full">
+        <div className="hidden min-w-0 flex-1 sm:block">
+          <div className="relative w-full max-w-2xl">
             <FiSearch className="absolute left-5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-
             <input
               type="search"
               value={search}
@@ -301,7 +346,7 @@ export default function Topbar({
         </div>
 
         {/* Right Actions */}
-        <div className="ml-auto flex flex-shrink-0 items-center gap-2 sm:gap-4">
+        <div className="ml-auto flex flex-shrink-0 items-center gap-1.5 sm:gap-3">
 
           {/* Notifications */}
           <div className="relative" ref={notificationRef}>
@@ -310,12 +355,12 @@ export default function Topbar({
               aria-label={`Notifications, ${unreadCount} unread`}
               aria-expanded={notificationOpen}
               onClick={handleNotificationToggle}
-              className="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-700"
+              className="relative flex h-10 w-10 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-slate-700 sm:h-11 sm:w-11"
             >
               <FiBell className="h-5 w-5" />
 
               {unreadCount > 0 && (
-                <span className="absolute right-1 top-1 flex h-2.5 w-2.5 items-center justify-center rounded-full border-2 border-white bg-red-500" />
+                <span className="absolute right-1 top-1 h-2.5 w-2.5 rounded-full border-2 border-white bg-red-500" />
               )}
             </button>
 
@@ -326,27 +371,26 @@ export default function Topbar({
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: 10, scale: 0.97 }}
                   transition={{ duration: 0.18 }}
-                  className="fixed left-3 right-3 top-[76px] z-[100] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-3 sm:w-[380px]"
+                  className="fixed left-2 right-2 top-[70px] z-[100] max-h-[calc(100dvh-85px)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl sm:absolute sm:left-auto sm:right-0 sm:top-full sm:mt-3 sm:max-h-[520px] sm:w-[380px]"
                 >
                   {/* Header */}
                   <div className="flex items-center justify-between gap-2 border-b border-slate-100 px-4 py-4">
-                    <div>
+                    <div className="min-w-0">
                       <h3 className="text-base font-semibold text-slate-800">
                         Notifications
                       </h3>
-
                       <p className="mt-0.5 text-xs text-slate-500">
                         {unreadCount} unread notifications
                       </p>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-shrink-0 items-center gap-2">
                       {unreadCount > 0 && (
                         <button
                           type="button"
                           disabled={actionLoading}
                           onClick={handleMarkAllAsRead}
-                          className="whitespace-nowrap text-xs font-medium text-[#123B5D] transition hover:text-blue-700 disabled:opacity-50"
+                          className="whitespace-nowrap text-xs font-medium text-[#123B5D] hover:text-blue-700 disabled:opacity-50"
                         >
                           Mark all as read
                         </button>
@@ -356,7 +400,7 @@ export default function Topbar({
                         type="button"
                         aria-label="Close notifications"
                         onClick={() => setNotificationOpen(false)}
-                        className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                        className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100"
                       >
                         <FiX className="h-4 w-4" />
                       </button>
@@ -364,8 +408,7 @@ export default function Topbar({
                   </div>
 
                   {/* Notification List */}
-                  <div className="max-h-[min(420px,65vh)] overflow-y-auto">
-
+                  <div className="max-h-[calc(100dvh-190px)] overflow-y-auto sm:max-h-[350px]">
                     {loadingNotifications ? (
                       <div className="flex flex-col items-center justify-center px-4 py-10">
                         <FiRefreshCw className="h-6 w-6 animate-spin text-[#123B5D]" />
@@ -378,7 +421,6 @@ export default function Topbar({
                         <p className="text-sm text-red-500">
                           {notificationError}
                         </p>
-
                         <button
                           type="button"
                           onClick={fetchNotifications}
@@ -394,9 +436,7 @@ export default function Topbar({
                           type="button"
                           onClick={() => handleMarkAsRead(notification)}
                           className={`flex w-full items-start gap-3 border-b border-slate-100 px-4 py-4 text-left transition hover:bg-slate-50 ${
-                            !notification.isRead
-                              ? "bg-blue-50/40"
-                              : "bg-white"
+                            !notification.isRead ? "bg-blue-50/40" : "bg-white"
                           }`}
                         >
                           <div className="mt-0.5 flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-slate-100">
@@ -409,10 +449,9 @@ export default function Topbar({
 
                           <div className="min-w-0 flex-1">
                             <div className="flex items-start justify-between gap-2">
-                              <p className="text-sm font-semibold text-slate-800">
+                              <p className="break-words text-sm font-semibold text-slate-800">
                                 {notification.title}
                               </p>
-
                               {!notification.isRead && (
                                 <span className="mt-1.5 h-2 w-2 flex-shrink-0 rounded-full bg-blue-600" />
                               )}
@@ -431,11 +470,9 @@ export default function Topbar({
                     ) : (
                       <div className="px-4 py-10 text-center">
                         <FiBell className="mx-auto h-8 w-8 text-slate-300" />
-
                         <p className="mt-3 text-sm font-medium text-slate-600">
                           No notifications yet
                         </p>
-
                         <p className="mt-1 text-xs text-slate-400">
                           You're all caught up.
                         </p>
@@ -454,7 +491,7 @@ export default function Topbar({
                         type="button"
                         disabled={actionLoading}
                         onClick={handleClearAll}
-                        className="flex items-center gap-1.5 text-xs font-medium text-red-500 transition hover:text-red-700 disabled:opacity-50"
+                        className="flex items-center gap-1.5 text-xs font-medium text-red-500 hover:text-red-700 disabled:opacity-50"
                       >
                         <FiTrash2 className="h-3.5 w-3.5" />
                         Clear all
@@ -466,30 +503,81 @@ export default function Topbar({
             </AnimatePresence>
           </div>
 
-          {/* Logout */}
-          <button
-            type="button"
-            onClick={handleLogout}
-            className="rounded-lg border border-slate-200 px-2.5 py-2 text-xs font-medium text-slate-600 transition hover:bg-slate-100 sm:px-3 sm:text-sm"
-          >
-            Logout
-          </button>
+          {/* Clickable Admin Profile */}
+          <div className="relative" ref={profileRef}>
+            <button
+              type="button"
+              onClick={handleProfileToggle}
+              aria-label="Open admin profile menu"
+              aria-expanded={profileOpen}
+              className="flex items-center gap-2 rounded-xl p-1.5 text-left transition hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-[#123B5D]/20 sm:gap-3 sm:px-2"
+            >
+              <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-[#123B5D] text-xs font-semibold text-white sm:h-10 sm:w-10 sm:text-sm">
+                {initials}
+              </div>
 
-          {/* Admin Profile */}
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#123B5D] text-xs font-semibold text-white sm:h-10 sm:w-10 sm:text-sm">
-              {initials}
-            </div>
+              <div className="hidden min-w-0 sm:block">
+                <p className="max-w-[150px] truncate text-sm font-semibold text-slate-700">
+                  {fullName}
+                </p>
+                <p className="max-w-[150px] truncate text-xs capitalize text-slate-500">
+                  {user?.role || "Admin"}
+                </p>
+              </div>
 
-            <div className="hidden sm:block">
-              <p className="text-sm font-semibold text-slate-700">
-                {fullName || "Loading..."}
-              </p>
+              <FiChevronDown
+                className={`hidden h-4 w-4 text-slate-400 transition-transform sm:block ${
+                  profileOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
 
-              <p className="text-xs text-slate-500">
-                {user?.email || ""}
-              </p>
-            </div>
+            {/* Profile Dropdown */}
+            <AnimatePresence>
+              {profileOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: 8, scale: 0.97 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: 8, scale: 0.97 }}
+                  transition={{ duration: 0.18 }}
+                  className="absolute right-0 top-full z-[110] mt-3 w-[260px] max-w-[calc(100vw-24px)] overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl"
+                >
+                  {/* Account Details */}
+                  <div className="border-b border-slate-100 px-4 py-4">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-[#123B5D] text-sm font-semibold text-white">
+                        {initials}
+                      </div>
+
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-slate-800">
+                          {fullName}
+                        </p>
+                        <p className="truncate text-xs capitalize text-slate-500">
+                          {user?.role || "Admin"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {user?.email && (
+                      <p className="mt-3 break-all text-xs text-slate-500">
+                        {user.email}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Logout */}
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="flex w-full items-center gap-3 px-4 py-3.5 text-sm font-medium text-red-600 transition hover:bg-red-50"
+                  >
+                    <FiLogOut className="h-4 w-4" />
+                    Logout
+                  </button>
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
         </div>
       </div>

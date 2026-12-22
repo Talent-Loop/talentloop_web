@@ -27,7 +27,7 @@ export default function DashboardLayout() {
   }, [mobileMenuOpen]);
 
   return (
-    <div className="relative flex min-h-screen w-full bg-[#F8FAFC]">
+    <div className="relative flex min-h-screen w-full overflow-x-hidden bg-[#F8FAFC]">
       {/* Mobile backdrop */}
       {mobileMenuOpen && (
         <button
@@ -46,13 +46,13 @@ export default function DashboardLayout() {
 
       {/* Main Content */}
       <div className="min-h-screen min-w-0 flex-1">
-        <div className="p-3 sm:p-5 md:p-6">
+        <div className="w-full min-w-0 p-3 sm:p-4 md:p-6 lg:p-7">
           <Topbar
             onMenuClick={() => setMobileMenuOpen((open) => !open)}
             isMenuOpen={mobileMenuOpen}
           />
 
-          <main className="w-full">
+          <main className="mt-4 w-full min-w-0 sm:mt-5">
             <Outlet />
           </main>
         </div>

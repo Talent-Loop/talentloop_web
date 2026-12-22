@@ -1,4 +1,3 @@
-
 import { motion } from "framer-motion";
 
 import {
@@ -146,15 +145,16 @@ const hoverTransition = {
 
 export default function OverviewPage() {
   return (
-    <section className="space-y-6">
+    <section className="w-full min-w-0 space-y-5 overflow-hidden sm:space-y-6">
+
       {/* Statistics Cards */}
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 xl:grid-cols-4 xl:gap-5">
         {stats.map((item) => (
           <motion.div
             key={item.title}
             whileHover={hoverEffect}
             transition={hoverTransition}
-            className="h-full rounded-xl"
+            className="min-w-0 rounded-xl"
           >
             <StatCard
               title={item.title}
@@ -167,23 +167,25 @@ export default function OverviewPage() {
       </div>
 
       {/* Analytics Charts */}
-      <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
+      <div className="grid min-w-0 grid-cols-1 gap-4 xl:grid-cols-[1.6fr_1fr] xl:gap-5">
+
+        {/* User Growth */}
         <motion.div
           whileHover={hoverEffect}
           transition={hoverTransition}
-          className="rounded-xl"
+          className="min-w-0 rounded-xl"
         >
-          <ChartPanel
-            label="Analytics"
-            title="User growth"
-          >
-            <p className="mb-6 text-sm text-slate-500">
+          <ChartPanel label="Analytics" title="User growth">
+            <p className="mb-4 text-xs text-slate-500 sm:mb-6 sm:text-sm">
               Cumulative platform sign-ups, last 7 months
             </p>
 
-            <div className="h-80">
+            <div className="h-64 min-w-0 sm:h-72 lg:h-80">
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={growthData}>
+                <AreaChart
+                  data={growthData}
+                  margin={{ top: 10, right: 8, left: -18, bottom: 0 }}
+                >
                   <defs>
                     <linearGradient
                       id="growthGradient"
@@ -205,20 +207,21 @@ export default function OverviewPage() {
                     </linearGradient>
                   </defs>
 
-                  <CartesianGrid
-                    stroke="#E5E7EB"
-                    vertical={false}
-                  />
+                  <CartesianGrid stroke="#E5E7EB" vertical={false} />
 
                   <XAxis
                     dataKey="month"
                     axisLine={false}
                     tickLine={false}
+                    tick={{ fontSize: 11 }}
+                    interval="preserveStartEnd"
                   />
 
                   <YAxis
                     axisLine={false}
                     tickLine={false}
+                    tick={{ fontSize: 11 }}
+                    width={42}
                   />
 
                   <Tooltip />
@@ -236,27 +239,26 @@ export default function OverviewPage() {
           </ChartPanel>
         </motion.div>
 
+        {/* Approval Split */}
         <motion.div
           whileHover={hoverEffect}
           transition={hoverTransition}
-          className="rounded-xl"
+          className="min-w-0 rounded-xl"
         >
-          <ChartPanel
-            label="Performance"
-            title="Approval split"
-          >
-            <p className="mb-6 text-sm text-slate-500">
+          <ChartPanel label="Performance" title="Approval split">
+            <p className="mb-4 text-xs text-slate-500 sm:mb-6 sm:text-sm">
               Last 30 days
             </p>
 
-            <div className="h-80">
+            <div className="h-64 min-w-0 sm:h-72 lg:h-80">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
                     data={approvalData}
-                    innerRadius={70}
-                    outerRadius={100}
+                    innerRadius="48%"
+                    outerRadius="72%"
                     dataKey="value"
+                    paddingAngle={2}
                   >
                     <Cell fill="#24364B" />
                     <Cell fill="#EF4444" />
@@ -267,14 +269,14 @@ export default function OverviewPage() {
               </ResponsiveContainer>
             </div>
 
-            <div className="flex justify-center gap-8 text-sm font-semibold text-slate-700">
+            <div className="flex flex-wrap justify-center gap-x-6 gap-y-3 text-xs font-semibold text-slate-700 sm:gap-8 sm:text-sm">
               <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-green-500" />
+                <span className="h-3 w-3 shrink-0 rounded-full bg-green-500" />
                 <span>Approved</span>
               </div>
 
               <div className="flex items-center gap-2">
-                <span className="h-3 w-3 rounded-full bg-red-500" />
+                <span className="h-3 w-3 shrink-0 rounded-full bg-red-500" />
                 <span>Rejected</span>
               </div>
             </div>
@@ -286,33 +288,33 @@ export default function OverviewPage() {
       <motion.div
         whileHover={hoverEffect}
         transition={hoverTransition}
-        className="rounded-xl"
+        className="min-w-0 rounded-xl"
       >
-        <ChartPanel
-          label="Finance"
-          title="Transaction volume"
-        >
-          <p className="mb-6 text-sm text-slate-500">
+        <ChartPanel label="Finance" title="Transaction volume">
+          <p className="mb-4 text-xs text-slate-500 sm:mb-6 sm:text-sm">
             Monthly GMV in ₦ millions
           </p>
 
-          <div className="h-80">
+          <div className="h-64 min-w-0 sm:h-72 lg:h-80">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={volumeData}>
-                <CartesianGrid
-                  stroke="#E5E7EB"
-                  vertical={false}
-                />
+              <BarChart
+                data={volumeData}
+                margin={{ top: 10, right: 8, left: -18, bottom: 0 }}
+              >
+                <CartesianGrid stroke="#E5E7EB" vertical={false} />
 
                 <XAxis
                   dataKey="month"
                   axisLine={false}
                   tickLine={false}
+                  tick={{ fontSize: 11 }}
                 />
 
                 <YAxis
                   axisLine={false}
                   tickLine={false}
+                  tick={{ fontSize: 11 }}
+                  width={42}
                 />
 
                 <Tooltip />
