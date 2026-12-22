@@ -11,6 +11,12 @@ import { Link } from "react-router-dom";
 const linkStyle =
   "transition-colors duration-200 hover:text-white";
 
+const phoneNumbers = [
+  "07017398051",
+  "706 753 7998",
+  "08139713568",
+];
+
 export default function Footer() {
   return (
     <footer className="bg-[#17324D] text-white">
@@ -18,7 +24,7 @@ export default function Footer() {
         {/* Brand */}
         <div className="text-center">
           <h2 className="text-4xl font-bold tracking-wide">
-         Crafftikloop
+            Crafftikloop
           </h2>
 
           <p className="mx-auto mt-4 max-w-2xl text-lg text-white/70">
@@ -28,6 +34,7 @@ export default function Footer() {
 
         {/* Links */}
         <div className="mt-20 grid grid-cols-1 gap-12 md:grid-cols-2 lg:grid-cols-4">
+
           {/* Company */}
           <div>
             <h3 className="mb-6 text-xl font-semibold">Company</h3>
@@ -95,7 +102,7 @@ export default function Footer() {
               </a>
 
               <a
-                href="https://www.linkedin.com/"
+                href="https://www.linkedin.com/in/crafftik-loop-42b056458/"
                 target="_blank"
                 rel="noopener noreferrer"
                 className={`flex items-center gap-3 ${linkStyle}`}
@@ -140,19 +147,27 @@ export default function Footer() {
 
           <p className="mt-2">
             <a
-              href="mailto:support@talentloop.ng"
+              href="mailto:support@crafftikloop.com.ng"
               className="text-white/70 hover:text-white"
             >
               support@crafftikloop.com.ng
             </a>
           </p>
 
-          <p className="mt-2 text-white/70">
-            +234 XXX XXX XXXX
-          </p>
+          <div className="mt-4 flex flex-col items-center gap-2 text-white/70">
+            {phoneNumbers.map((phone) => (
+              <a
+                key={phone}
+                href={`tel:${phone.replace(/\s/g, "")}`}
+                className="hover:text-white"
+              >
+                {phone}
+              </a>
+            ))}
+          </div>
 
           <p className="mt-10 text-sm text-white/50">
-            © 2026 crafftikloop. All Rights Reserved.
+            © 2026 Crafftikloop. All Rights Reserved.
           </p>
         </div>
       </div>
