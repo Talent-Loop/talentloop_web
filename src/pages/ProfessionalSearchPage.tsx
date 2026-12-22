@@ -36,7 +36,7 @@ export default function ProfessionalSearchPage() {
       <header className="bg-[#17324D] px-5 py-5 text-white">
         <div className="mx-auto flex max-w-7xl items-center justify-between">
           <Link to="/" className="text-2xl font-extrabold tracking-wide">
-            TALENTLOOP
+           CRAFTTIKLOOP
           </Link>
 
           <Link

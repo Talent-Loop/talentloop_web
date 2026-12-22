@@ -26,7 +26,7 @@ export default function RoleSelectionPage() {
             to="/"
             className="shrink-0 text-[20px] font-bold tracking-[-0.3px] text-white sm:text-[22px]"
           >
-            TALENTLOOP
+           CRAFTTIKLOOP
           </Link>
 
           <nav className="hidden items-center gap-8 lg:flex">
@@ -126,7 +126,7 @@ export default function RoleSelectionPage() {
       <main className="flex min-h-[calc(100vh-72px)] items-start justify-center px-4 pb-12 pt-16 sm:px-6 sm:pb-16 sm:pt-[115px]">
         <section className="flex w-full max-w-[500px] flex-col items-center">
           <h1 className="max-w-full text-center text-[24px] font-bold leading-[1.3] tracking-[-0.4px] text-[#252525] sm:text-[30px]">
-            How will you use SkillConnect?
+            How will you use CRAFTTIKLOOP?
           </h1>
 
           <p className="mt-3 max-w-[430px] text-center text-[14px] font-normal leading-[1.55] text-[#667085] sm:mt-4 sm:text-[16px]">

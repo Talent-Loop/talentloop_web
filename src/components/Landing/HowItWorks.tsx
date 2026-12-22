@@ -1,3 +1,4 @@
+
 import PostJobImg from "../../assets/how-it-works/post-job.png";
 import ReceiveBidsImg from "../../assets/how-it-works/receive-bids.png";
 import HireRelaxImg from "../../assets/how-it-works/hire-relax.png";
@@ -27,7 +28,7 @@ const steps = [
 
 export default function HowItWorks() {
   return (
-    <section className="py-24">
+    <section id="how-it-works" className="scroll-mt-20 py-24">
       <div className="mx-auto max-w-7xl px-6">
         <div className="mb-16 text-center">
           <h2 className="text-[34px] font-bold text-[#17324D]">

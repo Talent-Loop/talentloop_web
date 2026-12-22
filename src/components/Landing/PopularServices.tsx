@@ -1,3 +1,4 @@
+
 import {
   Wrench,
   Paintbrush,
@@ -36,7 +37,7 @@ const services = [
 
 export default function PopularServices() {
   return (
-    <section className="py-16">
+    <section id="services" className="scroll-mt-20 py-16">
       <div className="mx-auto max-w-7xl px-6">
         <h2 className="mb-10 text-center text-[30px] font-bold text-[#17324D]">
           Popular Services

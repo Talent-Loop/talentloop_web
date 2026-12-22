@@ -68,7 +68,7 @@ export default function PublicCategoriesPage() {
           <p className="mx-auto mt-5 max-w-2xl text-base leading-7 text-white/70 md:text-lg">
             Find the right professional for your next project.
             Explore our service categories and get connected with skilled
-            professionals on TalentLoop.
+            professionals on CrafftikLoop.
           </p>
         </div>
       </section>
@@ -125,7 +125,7 @@ export default function PublicCategoriesPage() {
           </h2>
 
           <p className="mx-auto mt-4 max-w-2xl leading-7 text-white/70">
-            Join TalentLoop, showcase your skills and connect with clients
+            Join CrafttikLoop, showcase your skills and connect with clients
             looking for the services you offer.
           </p>
 

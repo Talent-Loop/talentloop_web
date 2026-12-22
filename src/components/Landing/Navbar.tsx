@@ -1,12 +1,43 @@
 
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { Menu, X } from "lucide-react";
 
 export default function Navbar() {
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const navigate = useNavigate();
+  const location = useLocation();
+
   const closeMenu = () => setMenuOpen(false);
+
+  const navigateToSection = (sectionId: string) => {
+    closeMenu();
+
+    if (location.pathname === "/") {
+      document.getElementById(sectionId)?.scrollIntoView({
+        behavior: "smooth",
+      });
+    } else {
+      navigate("/", { state: { scrollTo: sectionId } });
+    }
+  };
+
+  useEffect(() => {
+    const sectionId = location.state?.scrollTo;
+
+    if (location.pathname === "/" && sectionId) {
+      const timer = setTimeout(() => {
+        document.getElementById(sectionId)?.scrollIntoView({
+          behavior: "smooth",
+        });
+
+        window.history.replaceState({}, document.title);
+      }, 100);
+
+      return () => clearTimeout(timer);
+    }
+  }, [location]);
 
   return (
     <header className="sticky top-0 z-50 w-full bg-[#16344E]">
@@ -32,19 +63,21 @@ export default function Navbar() {
             Home
           </Link>
 
-          <a
-            href="/#services"
+          <button
+            type="button"
+            onClick={() => navigateToSection("services")}
             className="whitespace-nowrap text-sm font-medium text-white hover:text-[#CFE7FF]"
           >
             Services
-          </a>
+          </button>
 
-          <a
-            href="/#how-it-works"
+          <button
+            type="button"
+            onClick={() => navigateToSection("how-it-works")}
             className="whitespace-nowrap text-sm font-medium text-white hover:text-[#CFE7FF]"
           >
             How it works
-          </a>
+          </button>
 
           <Link
             to="/register/professional"
@@ -53,18 +86,19 @@ export default function Navbar() {
             Become a Professional
           </Link>
 
-          <a
-            href="/#about"
+          <Link
+            to="/about"
             className="whitespace-nowrap text-sm font-medium text-white hover:text-[#CFE7FF]"
           >
             About Us
-          </a>
+          </Link>
         </nav>
 
         {/* Mobile Login and Register */}
         <div className="flex h-12 w-full items-center justify-center gap-3 sm:hidden">
           <Link
             to="/login"
+            onClick={closeMenu}
             className="flex min-h-9 min-w-[100px] items-center justify-center rounded-lg border border-white px-4 text-sm font-semibold text-white"
           >
             Log In
@@ -72,6 +106,7 @@ export default function Navbar() {
 
           <Link
             to="/role-selection"
+            onClick={closeMenu}
             className="flex min-h-9 min-w-[100px] items-center justify-center rounded-lg bg-white px-4 text-sm font-semibold text-[#16344E]"
           >
             Register
@@ -118,21 +153,21 @@ export default function Navbar() {
               Home
             </Link>
 
-            <a
-              href="/#services"
-              onClick={closeMenu}
-              className="rounded-lg px-3 py-3 text-sm text-white hover:bg-white/10"
+            <button
+              type="button"
+              onClick={() => navigateToSection("services")}
+              className="rounded-lg px-3 py-3 text-left text-sm text-white hover:bg-white/10"
             >
               Services
-            </a>
+            </button>
 
-            <a
-              href="/#how-it-works"
-              onClick={closeMenu}
-              className="rounded-lg px-3 py-3 text-sm text-white hover:bg-white/10"
+            <button
+              type="button"
+              onClick={() => navigateToSection("how-it-works")}
+              className="rounded-lg px-3 py-3 text-left text-sm text-white hover:bg-white/10"
             >
               How it works
-            </a>
+            </button>
 
             <Link
               to="/register/professional"
@@ -142,13 +177,13 @@ export default function Navbar() {
               Become a Professional
             </Link>
 
-            <a
-              href="/#about"
+            <Link
+              to="/about"
               onClick={closeMenu}
               className="rounded-lg px-3 py-3 text-sm text-white hover:bg-white/10"
             >
               About Us
-            </a>
+            </Link>
           </div>
         </nav>
       )}
