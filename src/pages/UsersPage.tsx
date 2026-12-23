@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { FiSearch } from "react-icons/fi";
 import { getUsers, banUser, unbanUser } from "../services/users";
 import toast from "react-hot-toast";
@@ -13,53 +13,113 @@ const avatarColors = [
   "bg-pink-100 text-pink-700",
 ];
 
+const USERS_PER_PAGE = 20;
+
 export default function UsersPage() {
   const [users, setUsers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
 
+  const [roleFilter, setRoleFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalUsers, setTotalUsers] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [showBanModal, setShowBanModal] = useState(false);
   const [showUserModal, setShowUserModal] = useState(false);
 
+  // Fetch users using backend pagination and filters.
+  const fetchUsers = useCallback(async () => {
+    try {
+      setLoading(true);
+
+      const params: {
+        page: number;
+        limit: number;
+        role?: string;
+        banned?: string;
+      } = {
+        page: currentPage,
+        limit: USERS_PER_PAGE,
+      };
+
+      if (roleFilter) {
+        params.role = roleFilter;
+      }
+
+      if (statusFilter === "banned") {
+        params.banned = "true";
+      } else if (
+        statusFilter === "active" ||
+        statusFilter === "unbanned"
+      ) {
+        params.banned = "false";
+      }
+
+      const response = await getUsers(params);
+
+      const paginationData = response.data;
+
+      setUsers(paginationData?.users ?? []);
+      setTotalUsers(paginationData?.total ?? 0);
+      setTotalPages(paginationData?.totalPages ?? 1);
+    } catch (error: any) {
+      console.error("Failed to fetch users:", error);
+
+      toast.error(
+        error?.response?.data?.message || "Failed to load users."
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [currentPage, roleFilter, statusFilter]);
+
+  useEffect(() => {
+    fetchUsers();
+  }, [fetchUsers]);
+
+  // Search currently loaded users.
   const filteredUsers = users.filter((user) => {
-    const term = search.toLowerCase();
+    const term = search.toLowerCase().trim();
 
     return (
-      `${user.firstName} ${user.lastName}`
+      `${user.firstName ?? ""} ${user.lastName ?? ""}`
         .toLowerCase()
         .includes(term) ||
-      user.email.toLowerCase().includes(term) ||
+      user.email?.toLowerCase().includes(term) ||
       user.phone?.toLowerCase().includes(term)
     );
   });
 
-  const fetchUsers = async () => {
-    try {
-      setLoading(true);
-      const response = await getUsers();
-      setUsers(response.data.users);
-    } catch (error) {
-      console.error("Failed to fetch users:", error);
-    } finally {
-      setLoading(false);
-    }
+  // Change filters and return to the first page.
+  const handleRoleChange = (value: string) => {
+    setRoleFilter(value);
+    setCurrentPage(1);
   };
 
-  useEffect(() => {
-    fetchUsers();
-  }, []);
+  const handleStatusChange = (value: string) => {
+    setStatusFilter(value);
+    setCurrentPage(1);
+  };
 
   const handleBanUser = async () => {
     if (!selectedUser) return;
 
     try {
       await banUser(selectedUser._id);
+
       toast.success("User banned successfully!");
+
       setShowBanModal(false);
-      fetchUsers();
+      setSelectedUser(null);
+
+      await fetchUsers();
     } catch (error: any) {
-      console.error(error);
+      console.error("Failed to ban user:", error);
+
       toast.error(
         error?.response?.data?.message || "Failed to ban user."
       );
@@ -69,21 +129,45 @@ export default function UsersPage() {
   const handleUnbanUser = async (user: User) => {
     try {
       await unbanUser(user._id);
+
       toast.success("User unbanned successfully!");
-      fetchUsers();
+
+      await fetchUsers();
     } catch (error: any) {
-      console.error(error.response?.data);
+      console.error("Failed to unban user:", error);
+
       toast.error(
         error?.response?.data?.message || "Failed to unban user."
       );
     }
   };
 
+  const handlePreviousPage = () => {
+    if (currentPage > 1) {
+      setCurrentPage((prev) => prev - 1);
+    }
+  };
+
+  const handleNextPage = () => {
+    if (currentPage < totalPages) {
+      setCurrentPage((prev) => prev + 1);
+    }
+  };
+
+  const startItem =
+    totalUsers === 0 ? 0 : (currentPage - 1) * USERS_PER_PAGE + 1;
+
+  const endItem = Math.min(
+    currentPage * USERS_PER_PAGE,
+    totalUsers
+  );
+
   if (loading) {
     return (
       <div className="flex h-[75vh] items-center justify-center">
         <div className="text-center">
           <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-[#17324D] border-t-transparent"></div>
+
           <p className="mt-5 text-lg text-slate-500">
             Loading users...
           </p>
@@ -111,19 +195,33 @@ export default function UsersPage() {
           </div>
 
           <div className="flex w-full gap-2 sm:gap-3 lg:w-auto">
-            <select className="h-11 min-w-0 flex-1 rounded-full border border-slate-300 px-3 text-sm text-slate-700 sm:h-12 sm:px-4 lg:flex-none">
-              <option>All roles</option>
-              <option>User</option>
-              <option>Agent</option>
+            {/* Role Filter */}
+            <select
+              value={roleFilter}
+              onChange={(e) => handleRoleChange(e.target.value)}
+              className="h-11 min-w-0 flex-1 rounded-full border border-slate-300 px-3 text-sm text-slate-700 sm:h-12 sm:px-4 lg:flex-none"
+            >
+              <option value="">All roles</option>
+              <option value="client">Client</option>
+              <option value="provider">Provider</option>
+              <option value="agent">Agent</option>
+              <option value="admin">Admin</option>
             </select>
 
-            <select className="h-11 min-w-0 flex-1 rounded-full border border-slate-300 px-3 text-sm text-slate-700 sm:h-12 sm:px-4 lg:flex-none">
-              <option>All status</option>
-              <option>Active</option>
-              <option>Banned</option>
+            {/* Status Filter */}
+            <select
+              value={statusFilter}
+              onChange={(e) => handleStatusChange(e.target.value)}
+              className="h-11 min-w-0 flex-1 rounded-full border border-slate-300 px-3 text-sm text-slate-700 sm:h-12 sm:px-4 lg:flex-none"
+            >
+              <option value="">All status</option>
+              <option value="active">Active</option>
+              <option value="banned">Banned</option>
+              <option value="unbanned">Unbanned</option>
             </select>
           </div>
         </div>
+
         {/* Mobile User Cards */}
         <div className="space-y-4 p-4 md:hidden">
           {filteredUsers.map((user, index) => (
@@ -131,7 +229,6 @@ export default function UsersPage() {
               key={user._id}
               className="rounded-2xl border border-slate-200 p-4"
             >
-              {/* User information */}
               <div className="flex min-w-0 items-center gap-3">
                 <div
                   className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${
@@ -145,22 +242,24 @@ export default function UsersPage() {
                   <p className="break-words font-semibold text-slate-800">
                     {user.firstName} {user.lastName}
                   </p>
+
                   <p className="break-all text-sm text-slate-500">
                     {user.email}
                   </p>
+
                   <p className="mt-1 break-words text-xs text-slate-400">
-                    {user.phone}
+                    {user.phone || "No phone number"}
                   </p>
                 </div>
               </div>
 
-              {/* Role and Status */}
               <div className="mt-5 grid grid-cols-2 gap-4 border-t border-slate-100 pt-4">
                 <div>
                   <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
                     Role
                   </p>
-                  <p className="mt-1 break-words font-medium text-slate-700">
+
+                  <p className="mt-1 break-words font-medium capitalize text-slate-700">
                     {user.roleName}
                   </p>
                 </div>
@@ -169,6 +268,7 @@ export default function UsersPage() {
                   <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
                     Status
                   </p>
+
                   <span
                     className={`mt-1 inline-flex items-center rounded-full px-3 py-1 text-xs font-medium ${
                       !user.banned
@@ -184,13 +284,13 @@ export default function UsersPage() {
                   <p className="text-xs font-medium uppercase tracking-wider text-slate-400">
                     Joined
                   </p>
+
                   <p className="mt-1 text-sm text-slate-600">
                     {new Date(user.createdAt).toLocaleDateString()}
                   </p>
                 </div>
               </div>
 
-              {/* Actions */}
               <div className="mt-4 flex items-center justify-end gap-3 border-t border-slate-100 pt-4">
                 <button
                   onClick={() => {
@@ -247,7 +347,10 @@ export default function UsersPage() {
 
             <tbody>
               {filteredUsers.map((user, index) => (
-                <tr key={user._id} className="border-b border-slate-100">
+                <tr
+                  key={user._id}
+                  className="border-b border-slate-100"
+                >
                   <td className="px-6 py-7">
                     <div className="flex items-center gap-3">
                       <div
@@ -265,11 +368,16 @@ export default function UsersPage() {
                   </td>
 
                   <td className="px-6 py-7">
-                    <p className="break-all text-slate-700">{user.email}</p>
-                    <p className="mt-1 text-sm text-slate-400">{user.phone}</p>
+                    <p className="break-all text-slate-700">
+                      {user.email}
+                    </p>
+
+                    <p className="mt-1 text-sm text-slate-400">
+                      {user.phone || "No phone number"}
+                    </p>
                   </td>
 
-                  <td className="px-6 py-7 text-slate-700">
+                  <td className="px-6 py-7 capitalize text-slate-700">
                     {user.roleName}
                   </td>
 
@@ -326,7 +434,10 @@ export default function UsersPage() {
 
               {filteredUsers.length === 0 && (
                 <tr>
-                  <td colSpan={6} className="py-14 text-center text-slate-500">
+                  <td
+                    colSpan={6}
+                    className="py-14 text-center text-slate-500"
+                  >
                     No users found.
                   </td>
                 </tr>
@@ -334,8 +445,50 @@ export default function UsersPage() {
             </tbody>
           </table>
         </div>
-      </section>
 
+        {/* Pagination */}
+        <div className="flex flex-col gap-4 border-t border-slate-200 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <p className="text-sm text-slate-500">
+            Showing{" "}
+            <span className="font-semibold text-slate-700">
+              {search.trim()
+                ? filteredUsers.length
+                : startItem === 0
+                  ? 0
+                  : `${startItem}–${endItem}`}
+            </span>{" "}
+            {search.trim() ? "matching users on this page" : "of"}{" "}
+            {!search.trim() && (
+              <span className="font-semibold text-slate-700">
+                {totalUsers}
+              </span>
+            )}{" "}
+            {!search.trim() && "users"}
+          </p>
+
+          <div className="flex items-center justify-between gap-3 sm:justify-end">
+            <button
+              onClick={handlePreviousPage}
+              disabled={currentPage === 1}
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Previous
+            </button>
+
+            <span className="whitespace-nowrap text-sm font-medium text-slate-600">
+              Page {currentPage} of {totalPages}
+            </span>
+
+            <button
+              onClick={handleNextPage}
+              disabled={currentPage >= totalPages}
+              className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      </section>
 
       {/* Ban User Modal */}
       {showBanModal && selectedUser && (
@@ -409,7 +562,7 @@ export default function UsersPage() {
                 </p>
 
                 <p className="mt-2 text-base text-slate-700 sm:text-lg">
-                  {selectedUser.phone}
+                  {selectedUser.phone || "Not provided"}
                 </p>
               </div>
             </div>
@@ -421,7 +574,7 @@ export default function UsersPage() {
                     Role
                   </p>
 
-                  <p className="mt-2 break-words text-xl font-semibold text-[#24364B] sm:text-2xl">
+                  <p className="mt-2 break-words text-xl font-semibold capitalize text-[#24364B] sm:text-2xl">
                     {selectedUser.roleName}
                   </p>
                 </div>

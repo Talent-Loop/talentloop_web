@@ -1,14 +1,16 @@
+
 export interface AgentApplication {
   _id: string;
 
   userId: {
     _id: string;
-    name: string;
+    name?: string;
     email: string;
-    phone: string;
+    phone?: string;
     roleName?: string;
   };
 
+  category?: string;
   city: string;
   state: string;
 
@@ -22,11 +24,14 @@ export interface AgentApplication {
 
   status: "pending" | "approved" | "rejected";
 
-  reviewedBy?: {
-    _id: string;
-    name: string;
-    email: string;
-  } | null;
+  reviewedBy?:
+    | string
+    | {
+        _id: string;
+        name: string;
+        email: string;
+      }
+    | null;
 
   reviewNote?: string | null;
   reviewedAt?: string | null;

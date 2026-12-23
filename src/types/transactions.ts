@@ -1,3 +1,4 @@
+
 export interface Transaction {
   _id: string;
 
@@ -6,7 +7,7 @@ export interface Transaction {
     title: string;
     status: string;
     agreedPrice: number | null;
-  };
+  } | null;
 
   providerId: {
     _id: string;
@@ -38,6 +39,7 @@ export interface Transaction {
 
   paymentReference: string | null;
   pendingReference: string | null;
+  pendingPaymentUrl?: string | null;
 
   waivedAt: string | null;
   waivedBy: string | null;

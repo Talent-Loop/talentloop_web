@@ -16,6 +16,8 @@ interface TransactionSummary {
   totalPlatformNet: number;
   pendingCommission: number;
   paidCommission: number;
+  waivedCommission: number;
+  jobCount: number;
 }
 
 interface StatCardProps {
@@ -27,6 +29,18 @@ interface StatCardProps {
 interface StatusBadgeProps {
   status: "paid" | "pending" | "waived";
 }
+
+type RoleFilter = "All transactions" | "With agent" | "Without agent";
+
+type DateFilter =
+  | "All time"
+  | "1 day ago"
+  | "7 days ago"
+  | "1 month ago"
+  | "6 months ago";
+
+const formatCurrency = (amount: number | null | undefined) =>
+  `₦${(amount ?? 0).toLocaleString("en-NG")}`;
 
 export default function TransactionsPage() {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
@@ -43,8 +57,11 @@ export default function TransactionsPage() {
   const [waiveReason, setWaiveReason] = useState("");
   const [showWaiveReason, setShowWaiveReason] = useState(false);
 
-  const [roleFilter, setRoleFilter] = useState("All roles");
-  const [dateFilter, setDateFilter] = useState("7 days ago");
+  const [roleFilter, setRoleFilter] =
+    useState<RoleFilter>("All transactions");
+
+  const [dateFilter, setDateFilter] =
+    useState<DateFilter>("All time");
 
   const [showRoleDropdown, setShowRoleDropdown] = useState(false);
   const [showDateDropdown, setShowDateDropdown] = useState(false);
@@ -61,7 +78,7 @@ export default function TransactionsPage() {
       console.log("Transactions:", transactionsResponse);
       console.log("Summary:", summaryResponse);
 
-      setTransactions(transactionsResponse.data.transactions);
+      setTransactions(transactionsResponse.data.transactions ?? []);
       setSummary(summaryResponse.data);
     } catch (error) {
       console.error("Failed to fetch transactions", error);
@@ -121,16 +138,61 @@ export default function TransactionsPage() {
     );
   };
 
-  const filteredTransactions = transactions.filter((transaction) => {
-    const search = searchTerm.toLowerCase();
+  const getDateCutoff = () => {
+    const cutoff = new Date();
 
-    return (
-      transaction._id.toLowerCase().includes(search) ||
+    switch (dateFilter) {
+      case "All time":
+        return null;
+
+      case "1 day ago":
+        cutoff.setDate(cutoff.getDate() - 1);
+        break;
+
+      case "7 days ago":
+        cutoff.setDate(cutoff.getDate() - 7);
+        break;
+
+      case "1 month ago":
+        cutoff.setMonth(cutoff.getMonth() - 1);
+        break;
+
+      case "6 months ago":
+        cutoff.setMonth(cutoff.getMonth() - 6);
+        break;
+    }
+
+    return cutoff.getTime();
+  };
+
+  const filteredTransactions = transactions.filter((transaction) => {
+    const search = searchTerm.trim().toLowerCase();
+
+    const matchesSearch =
+      !search ||
+      transaction._id?.toLowerCase().includes(search) ||
       transaction.jobId?.title?.toLowerCase().includes(search) ||
       transaction.providerId?.name?.toLowerCase().includes(search) ||
       transaction.providerId?.email?.toLowerCase().includes(search) ||
-      transaction.clientId?.email?.toLowerCase().includes(search)
-    );
+      transaction.clientId?.name?.toLowerCase().includes(search) ||
+      transaction.clientId?.email?.toLowerCase().includes(search) ||
+      transaction.agentId?.email?.toLowerCase().includes(search);
+
+    const hasAgent = Boolean(transaction.agentId);
+
+    const matchesRole =
+      roleFilter === "All transactions" ||
+      (roleFilter === "With agent" && hasAgent) ||
+      (roleFilter === "Without agent" && !hasAgent);
+
+    const createdAt = new Date(transaction.createdAt).getTime();
+    const dateCutoff = getDateCutoff();
+
+    const matchesDate =
+      dateCutoff === null ||
+      (Number.isFinite(createdAt) && createdAt >= dateCutoff);
+
+    return matchesSearch && matchesRole && matchesDate;
   });
 
   const openReviewModal = (transaction: Transaction) => {
@@ -139,6 +201,14 @@ export default function TransactionsPage() {
     setWaiveReason("");
     setShowWaiveReason(false);
     setShowReviewModal(true);
+  };
+
+  const closeReviewModal = () => {
+    setShowReviewModal(false);
+    setSelectedTransaction(null);
+    setShowWaiveReason(false);
+    setPaymentReference("");
+    setWaiveReason("");
   };
 
   if (loading) {
@@ -171,23 +241,23 @@ export default function TransactionsPage() {
       {/* SUMMARY CARDS */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         <StatCard
-          title="TOTAL COMMISSION"
-          value={`₦${(summary?.totalCommission ?? 0).toLocaleString()}`}
+          title="TOTAL GMV"
+          value={formatCurrency(summary?.totalGMV)}
         />
 
         <StatCard
           title="TOTAL COMMISSION"
-          value={`₦${(summary?.totalCommission ?? 0).toLocaleString()}`}
+          value={formatCurrency(summary?.totalCommission)}
         />
 
         <StatCard
           title="PENDING PAYOUTS"
-          value={`₦${(summary?.pendingCommission ?? 0).toLocaleString()}`}
+          value={formatCurrency(summary?.pendingCommission)}
         />
 
         <StatCard
           title="PAID COMMISSIONS"
-          value={`₦${(summary?.paidCommission ?? 0).toLocaleString()}`}
+          value={formatCurrency(summary?.paidCommission)}
           blue
         />
       </div>
@@ -199,7 +269,7 @@ export default function TransactionsPage() {
           <div className="flex w-full flex-1">
             <input
               type="text"
-              placeholder="Search by ID or service"
+              placeholder="Search by ID, service, client or provider"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
               className="h-12 w-full rounded-full border border-slate-300 px-5 text-sm text-black outline-none placeholder:text-slate-400 focus:border-slate-400 sm:h-14 sm:px-6 sm:text-base"
@@ -207,10 +277,13 @@ export default function TransactionsPage() {
           </div>
 
           <div className="flex w-full flex-wrap gap-3 lg:w-auto">
-            {/* ROLE DROPDOWN */}
+            {/* AGENT FILTER */}
             <div className="relative flex-1 sm:flex-none">
               <button
-                onClick={() => setShowRoleDropdown(!showRoleDropdown)}
+                onClick={() => {
+                  setShowRoleDropdown(!showRoleDropdown);
+                  setShowDateDropdown(false);
+                }}
                 className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-xs text-slate-700 shadow-sm sm:h-12 sm:gap-3 sm:px-5 sm:text-sm"
               >
                 {roleFilter}
@@ -229,15 +302,25 @@ export default function TransactionsPage() {
               </button>
 
               {showRoleDropdown && (
-                <div className="absolute right-0 z-20 mt-2 w-44 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-xl">
-                  {["All roles", "Agent", "User"].map((item) => (
+                <div className="absolute right-0 z-20 mt-2 w-48 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-xl">
+                  {(
+                    [
+                      "All transactions",
+                      "With agent",
+                      "Without agent",
+                    ] as RoleFilter[]
+                  ).map((item) => (
                     <button
                       key={item}
                       onClick={() => {
                         setRoleFilter(item);
                         setShowRoleDropdown(false);
                       }}
-                      className="block w-full px-5 py-3 text-left text-sm hover:bg-slate-50"
+                      className={`block w-full px-5 py-3 text-left text-sm hover:bg-slate-50 ${
+                        roleFilter === item
+                          ? "bg-slate-50 font-semibold text-[#0F4C75]"
+                          : "text-slate-700"
+                      }`}
                     >
                       {item}
                     </button>
@@ -246,10 +329,13 @@ export default function TransactionsPage() {
               )}
             </div>
 
-            {/* DATE DROPDOWN */}
+            {/* DATE FILTER */}
             <div className="relative flex-1 sm:flex-none">
               <button
-                onClick={() => setShowDateDropdown(!showDateDropdown)}
+                onClick={() => {
+                  setShowDateDropdown(!showDateDropdown);
+                  setShowRoleDropdown(false);
+                }}
                 className="flex h-11 w-full items-center justify-center gap-2 rounded-full border border-slate-200 bg-white px-3 text-xs text-slate-700 shadow-sm sm:h-12 sm:gap-3 sm:px-5 sm:text-sm"
               >
                 {dateFilter}
@@ -269,19 +355,26 @@ export default function TransactionsPage() {
 
               {showDateDropdown && (
                 <div className="absolute right-0 z-20 mt-2 w-44 overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-xl">
-                  {[
-                    "1 day ago",
-                    "7 days ago",
-                    "1 month ago",
-                    "6 month ago",
-                  ].map((item) => (
+                  {(
+                    [
+                      "All time",
+                      "1 day ago",
+                      "7 days ago",
+                      "1 month ago",
+                      "6 months ago",
+                    ] as DateFilter[]
+                  ).map((item) => (
                     <button
                       key={item}
                       onClick={() => {
                         setDateFilter(item);
                         setShowDateDropdown(false);
                       }}
-                      className="block w-full px-5 py-3 text-left text-sm hover:bg-slate-50"
+                      className={`block w-full px-5 py-3 text-left text-sm hover:bg-slate-50 ${
+                        dateFilter === item
+                          ? "bg-slate-50 font-semibold text-[#0F4C75]"
+                          : "text-slate-700"
+                      }`}
                     >
                       {item}
                     </button>
@@ -290,6 +383,11 @@ export default function TransactionsPage() {
               )}
             </div>
           </div>
+        </div>
+
+        {/* FILTER RESULT COUNT */}
+        <div className="px-4 pt-4 text-xs text-slate-400 sm:px-5">
+          Showing {filteredTransactions.length} of {transactions.length} transactions
         </div>
 
         {/* MOBILE TRANSACTION CARDS */}
@@ -315,19 +413,27 @@ export default function TransactionsPage() {
 
               <div className="mt-4 space-y-3">
                 <div>
-                  <p className="text-xs text-slate-400">User / Agent</p>
+                  <p className="text-xs text-slate-400">Provider</p>
                   <p className="mt-1 break-words text-sm font-medium text-slate-700">
-                    {transaction.providerId?.name ??
-                      transaction.providerId?.email ??
-                      transaction.clientId?.email ??
-                      "-"}
+                    {transaction.providerId?.name ||
+                      transaction.providerId?.email ||
+                      "N/A"}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-xs text-slate-400">Client</p>
+                  <p className="mt-1 break-words text-sm text-slate-700">
+                    {transaction.clientId?.name ||
+                      transaction.clientId?.email ||
+                      "N/A"}
                   </p>
                 </div>
 
                 <div>
                   <p className="text-xs text-slate-400">Service</p>
                   <p className="mt-1 break-words text-sm text-slate-700">
-                    {transaction.jobId?.title ?? "-"}
+                    {transaction.jobId?.title || "N/A"}
                   </p>
                 </div>
 
@@ -335,14 +441,14 @@ export default function TransactionsPage() {
                   <div>
                     <p className="text-xs text-slate-400">Amount</p>
                     <p className="mt-1 text-sm font-semibold text-slate-800">
-                      ₦{transaction.agreedPrice.toLocaleString()}
+                      {formatCurrency(transaction.agreedPrice)}
                     </p>
                   </div>
 
                   <div>
                     <p className="text-xs text-slate-400">Commission</p>
                     <p className="mt-1 text-sm font-medium text-slate-700">
-                      ₦{transaction.commissionAmount.toLocaleString()}
+                      {formatCurrency(transaction.commissionAmount)}
                     </p>
                   </div>
                 </div>
@@ -359,7 +465,7 @@ export default function TransactionsPage() {
 
           {filteredTransactions.length === 0 && (
             <p className="py-10 text-center text-sm text-slate-500">
-              No transactions found.
+              No transactions found for the selected filters.
             </p>
           )}
         </div>
@@ -390,21 +496,23 @@ export default function TransactionsPage() {
                   </td>
 
                   <td className="px-8 py-8 text-slate-700">
-                    {transaction.providerId?.name ??
-                      transaction.providerId?.email ??
-                      transaction.clientId?.email}
+                    {transaction.agentId?.email ||
+                      transaction.providerId?.name ||
+                      transaction.providerId?.email ||
+                      transaction.clientId?.email ||
+                      "N/A"}
                   </td>
 
                   <td className="px-8 py-8 text-slate-600">
-                    {transaction.jobId?.title}
+                    {transaction.jobId?.title || "N/A"}
                   </td>
 
                   <td className="px-8 py-8 font-semibold text-slate-800">
-                    ₦{transaction.agreedPrice.toLocaleString()}
+                    {formatCurrency(transaction.agreedPrice)}
                   </td>
 
                   <td className="px-8 py-8 font-medium text-slate-700">
-                    ₦{transaction.commissionAmount.toLocaleString()}
+                    {formatCurrency(transaction.commissionAmount)}
                   </td>
 
                   <td className="px-8 py-8">
@@ -428,7 +536,7 @@ export default function TransactionsPage() {
                     colSpan={7}
                     className="px-8 py-12 text-center text-slate-500"
                   >
-                    No transactions found.
+                    No transactions found for the selected filters.
                   </td>
                 </tr>
               )}
@@ -442,7 +550,7 @@ export default function TransactionsPage() {
         <div className="fixed inset-0 z-[80] flex items-center justify-center overflow-y-auto bg-black/40 p-3 backdrop-blur-sm sm:p-5">
           <div className="relative my-auto max-h-[92vh] w-full max-w-3xl overflow-y-auto rounded-[24px] bg-white p-5 shadow-2xl sm:rounded-[32px] sm:p-8 lg:p-10">
             <button
-              onClick={() => setShowReviewModal(false)}
+              onClick={closeReviewModal}
               className="absolute right-5 top-5 text-3xl leading-none text-slate-400 hover:text-slate-700 sm:right-8 sm:top-8"
             >
               ×
@@ -465,32 +573,32 @@ export default function TransactionsPage() {
               <div className="flex flex-col gap-1 sm:flex-row sm:justify-between sm:gap-4">
                 <span className="font-medium text-slate-500">Job</span>
                 <span className="break-words text-sm sm:text-right">
-                  {selectedTransaction.jobId?.title ?? "-"}
+                  {selectedTransaction.jobId?.title || "N/A"}
                 </span>
               </div>
 
               <div className="flex flex-col gap-1 sm:flex-row sm:justify-between sm:gap-4">
                 <span className="font-medium text-slate-500">Provider</span>
                 <span className="break-words text-sm sm:text-right">
-                  {selectedTransaction.providerId?.name ??
-                    selectedTransaction.providerId?.email ??
-                    "-"}
+                  {selectedTransaction.providerId?.name ||
+                    selectedTransaction.providerId?.email ||
+                    "N/A"}
                 </span>
               </div>
 
               <div className="flex flex-col gap-1 sm:flex-row sm:justify-between sm:gap-4">
                 <span className="font-medium text-slate-500">Client</span>
                 <span className="break-words text-sm sm:text-right">
-                  {selectedTransaction.clientId?.name ??
-                    selectedTransaction.clientId?.email ??
-                    "-"}
+                  {selectedTransaction.clientId?.name ||
+                    selectedTransaction.clientId?.email ||
+                    "N/A"}
                 </span>
               </div>
 
               <div className="flex flex-col gap-1 sm:flex-row sm:justify-between sm:gap-4">
                 <span className="font-medium text-slate-500">Agent</span>
                 <span className="break-words text-sm sm:text-right">
-                  {selectedTransaction.agentId?.email ?? "No Agent"}
+                  {selectedTransaction.agentId?.email || "No Agent"}
                 </span>
               </div>
 
@@ -499,28 +607,28 @@ export default function TransactionsPage() {
               <div className="flex justify-between gap-4">
                 <span className="text-sm text-slate-600">Agreed Price</span>
                 <span className="text-sm font-semibold">
-                  ₦{selectedTransaction.agreedPrice.toLocaleString()}
+                  {formatCurrency(selectedTransaction.agreedPrice)}
                 </span>
               </div>
 
               <div className="flex justify-between gap-4">
                 <span className="text-sm text-slate-600">Commission</span>
                 <span className="text-sm font-semibold">
-                  ₦{selectedTransaction.commissionAmount.toLocaleString()}
+                  {formatCurrency(selectedTransaction.commissionAmount)}
                 </span>
               </div>
 
               <div className="flex justify-between gap-4">
                 <span className="text-sm text-slate-600">Agent Fee</span>
                 <span className="text-sm font-semibold">
-                  ₦{selectedTransaction.agentFee.toLocaleString()}
+                  {formatCurrency(selectedTransaction.agentFee)}
                 </span>
               </div>
 
               <div className="flex justify-between gap-4">
                 <span className="text-sm text-slate-600">Platform Net</span>
                 <span className="text-sm font-semibold">
-                  ₦{selectedTransaction.platformNet.toLocaleString()}
+                  {formatCurrency(selectedTransaction.platformNet)}
                 </span>
               </div>
 
@@ -547,7 +655,7 @@ export default function TransactionsPage() {
                   <div className="flex flex-col gap-1 sm:flex-row sm:justify-between">
                     <span className="text-sm text-slate-600">Reference</span>
                     <span className="break-all text-sm sm:text-right">
-                      {selectedTransaction.paymentReference ?? "-"}
+                      {selectedTransaction.paymentReference || "-"}
                     </span>
                   </div>
                 </>
@@ -569,7 +677,7 @@ export default function TransactionsPage() {
                   <div className="flex flex-col gap-1 sm:flex-row sm:justify-between">
                     <span className="text-sm text-slate-600">Reason</span>
                     <span className="break-words text-sm sm:text-right">
-                      {selectedTransaction.waivedReason ?? "No reason"}
+                      {selectedTransaction.waivedReason || "No reason"}
                     </span>
                   </div>
                 </>
@@ -599,9 +707,14 @@ export default function TransactionsPage() {
                     />
                   )}
 
+                  <p className="text-xs text-slate-400">
+                    Payment confirmation and waiver submission are not
+                    connected to the backend yet.
+                  </p>
+
                   <div className="mt-6 flex flex-col-reverse gap-3 sm:mt-8 sm:flex-row sm:justify-end sm:gap-4">
                     <button
-                      onClick={() => setShowReviewModal(false)}
+                      onClick={closeReviewModal}
                       className="rounded-xl border border-slate-300 px-6 py-3 text-sm"
                     >
                       Cancel
@@ -614,7 +727,11 @@ export default function TransactionsPage() {
                       Waive
                     </button>
 
-                    <button className="rounded-xl bg-[#0F4C75] px-6 py-3 text-sm text-white">
+                    <button
+                      disabled
+                      title="Waiting for the backend payment endpoint"
+                      className="cursor-not-allowed rounded-xl bg-[#0F4C75] px-6 py-3 text-sm text-white opacity-50"
+                    >
                       Mark Paid
                     </button>
                   </div>

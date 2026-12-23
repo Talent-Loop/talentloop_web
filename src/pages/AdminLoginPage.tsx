@@ -1,3 +1,4 @@
+
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -49,53 +50,68 @@ export default function LoginPage() {
         password: form.password,
       });
 
-      
-console.log(response);
+      // Support nested and direct authentication responses.
+      const authData =
+        response?.data?.data ??
+        response?.data ??
+        response;
 
-const token =
-  response?.data?.accessToken ||
-  response?.accessToken ||
-  response?.token;
+      const token =
+        authData?.accessToken ||
+        authData?.token;
 
-if (!token) {
-  toast.error("Login failed: no access token received.");
-  return;
-}
+      const refreshToken =
+        authData?.refreshToken;
 
-// Read the role from the access token.
-let role: string;
+      if (!token || !refreshToken) {
+        console.error(
+          "Login response is missing authentication tokens."
+        );
 
-try {
-  const payload = token.split(".")[1];
+        toast.error(
+          "Login failed: access or refresh token missing."
+        );
+        return;
+      }
 
-  if (!payload) {
-    throw new Error("Invalid token");
-  }
+      // Read the role from the access token.
+      let role: string;
 
-  const normalizedPayload = payload
-    .replace(/-/g, "+")
-    .replace(/_/g, "/");
+      try {
+        const payload = token.split(".")[1];
 
-  const userData = JSON.parse(atob(normalizedPayload));
-  role = userData?.role;
-} catch {
-  toast.error("Unable to verify your account role.");
-  return;
-}
+        if (!payload) {
+          throw new Error("Invalid token");
+        }
 
-// Only admin accounts can use this login page.
-if (role !== "admin") {
-  toast.error("Access denied. Please use your correct login page.");
-  return;
-}
+        const normalizedPayload = payload
+          .replace(/-/g, "+")
+          .replace(/_/g, "/");
 
-localStorage.setItem("token", token);
+        const userData = JSON.parse(atob(normalizedPayload));
+        role = userData?.role;
+      } catch {
+        toast.error("Unable to verify your account role.");
+        return;
+      }
 
-toast.success("Admin login successful");
-navigate("/admin");
+      // Only admin accounts can use this login page.
+      if (role !== "admin") {
+        toast.error(
+          "Access denied. Please use your correct login page."
+        );
+        return;
+      }
+
+      // Save admin authentication tokens separately.
+      localStorage.setItem("token", token);
+      localStorage.setItem("adminRefreshToken", refreshToken);
+
+      toast.success("Admin login successful");
+      navigate("/admin");
 
     } catch (error: any) {
-      console.error(error);
+      console.error("Admin login error:", error);
 
       toast.error(
         error?.response?.data?.message ??
@@ -106,7 +122,7 @@ navigate("/admin");
     }
   };
 
-    return (
+  return (
     <div className="min-h-screen flex">
       {/* Left Side */}
       <div className="hidden lg:flex w-1/2 bg-[#17364C] relative overflow-hidden">
