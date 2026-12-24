@@ -1,13 +1,12 @@
 export interface ServiceCategory {
   _id: string;
   name: string;
+  category: string;
+  slug: string;
+  isActive: boolean;
   description: string;
-  workersCount: number;
-  isPopular?: boolean;
-}
-
-export interface CategoriesResponse {
-  popular: ServiceCategory[];
-  all: ServiceCategory[];
-  total: number;
+  popularityCount: number;
+  tags: string[];
+  createdAt: string;
+  updatedAt: string;
 }
