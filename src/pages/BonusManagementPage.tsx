@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   FiGift,
   FiDollarSign,
@@ -7,6 +7,7 @@ import {
   FiPlus,
   FiX,
 } from "react-icons/fi";
+import toast from "react-hot-toast";
 
 import StatCard from "../components/StatCard";
 
@@ -19,15 +20,48 @@ import {
 
 import type { BonusStats } from "../types/bonus";
 
+interface Bonus {
+  _id: string;
+  userId?: {
+    _id?: string;
+    firstName?: string;
+    lastName?: string;
+    email?: string;
+  } | null;
+  type: string;
+  amount: number;
+  status: string;
+  note?: string;
+  createdAt: string;
+}
+
+interface Agent {
+  _id: string;
+  firstName?: string;
+  lastName?: string;
+  name?: string;
+  email?: string;
+  isActive?: boolean;
+  banned?: boolean;
+}
+
+const initialForm = {
+  agent: "",
+  type: "",
+  amount: "",
+  note: "",
+};
+
 export default function BonusManagementPage() {
   const [tab, setTab] = useState("All Bonuses");
 
-  const [bonuses, setBonuses] = useState<any[]>([]);
+  const [bonuses, setBonuses] = useState<Bonus[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
   const [showAssignModal, setShowAssignModal] = useState(false);
-  const [agents, setAgents] = useState<any[]>([]);
+  const [assigning, setAssigning] = useState(false);
+  const [agents, setAgents] = useState<Agent[]>([]);
 
   const [stats, setStats] = useState<BonusStats>({
     totalBonusesIssued: 0,
@@ -35,127 +69,206 @@ export default function BonusManagementPage() {
     monthlyBonusSpend: 0,
   });
 
-  const [form, setForm] = useState({
-    agent: "",
-    type: "",
-    amount: "",
-    note: "",
-  });
+  const [form, setForm] = useState(initialForm);
 
-  useEffect(() => {
-    fetchBonuses();
-    fetchBonusStats();
-    fetchAgents();
-  }, []);
-
-  if (loading) {
-    return (
-      <div className="flex h-[75vh] items-center justify-center">
-        <div className="text-center">
-          <div className="mx-auto h-12 w-12 animate-spin rounded-full border-4 border-[#17324D] border-t-transparent"></div>
-
-          <p className="mt-5 text-lg text-slate-500">
-            Loading bonuses...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
-  const fetchBonusStats = async () => {
+  const fetchBonusStats = useCallback(async () => {
     try {
       const response = await getBonusStats();
       setStats(response.data);
     } catch (error) {
-      console.error(error);
+      console.error("Failed to fetch bonus statistics:", error);
     }
-  };
+  }, []);
 
-  const fetchAgents = async () => {
+  const fetchAgents = useCallback(async () => {
     try {
       const response = await getAgents();
-      setAgents(response.data.users || []);
+      setAgents(response.data?.users || []);
     } catch (error) {
-      console.error(error);
+      console.error("Failed to fetch agents:", error);
     }
-  };
+  }, []);
 
-  const fetchBonuses = async (status?: string) => {
+  const fetchBonuses = useCallback(async (status?: string) => {
     try {
       setLoading(true);
       setError("");
 
       const response = await getAllBonuses(1, 20, status);
-      setBonuses(response.data.bonuses || []);
+
+      setBonuses(response.data?.bonuses || []);
     } catch (error) {
-      console.error(error);
-      setError("Failed to load bonuses.");
+      console.error("Failed to fetch bonuses:", error);
+      setError("Failed to load bonuses. Please try again.");
       setBonuses([]);
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    fetchBonuses();
+    fetchBonusStats();
+    fetchAgents();
+  }, [fetchBonuses, fetchBonusStats, fetchAgents]);
+
+  const handleTabChange = (item: string) => {
+    setTab(item);
+
+    if (item === "All Bonuses") {
+      fetchBonuses();
+    } else if (item === "Active Bonuses") {
+      fetchBonuses("pending");
+    } else {
+      fetchBonuses("paid");
+    }
   };
 
   const handleAssignBonus = async () => {
+    if (!form.agent) {
+      toast.error("Please select an agent.");
+      return;
+    }
+
+    if (!form.type) {
+      toast.error("Please select a bonus type.");
+      return;
+    }
+
+    const amount = Number(form.amount);
+
+    if (!form.amount || !Number.isFinite(amount) || amount <= 0) {
+      toast.error("Please enter a valid bonus amount.");
+      return;
+    }
+
+    if (!form.note.trim()) {
+      toast.error("Please enter a reason for the bonus.");
+      return;
+    }
+
     try {
+      setAssigning(true);
+
       await assignBonus({
         userId: form.agent,
         type: form.type,
-        amount: Number(form.amount),
-        note: form.note,
+        amount,
+        note: form.note.trim(),
       });
+
+      toast.success("Bonus assigned successfully.");
 
       setShowAssignModal(false);
+      setForm(initialForm);
 
-      setForm({
-        agent: "",
-        type: "",
-        amount: "",
-        note: "",
-      });
+      await Promise.all([
+        fetchBonuses(
+          tab === "All Bonuses"
+            ? undefined
+            : tab === "Active Bonuses"
+              ? "pending"
+              : "paid"
+        ),
+        fetchBonusStats(),
+      ]);
+    } catch (error: any) {
+      console.error("Failed to assign bonus:", error);
 
-      fetchBonuses();
-      fetchBonusStats();
-    } catch (error) {
-      console.log(error);
+      toast.error(
+        error?.response?.data?.message ||
+          "Failed to assign bonus. Please try again."
+      );
+    } finally {
+      setAssigning(false);
     }
   };
 
   const statCards = [
     {
       title: "Total Bonuses Issued",
-      value: `₦${stats.totalBonusesIssued.toLocaleString()}`,
+      value: `₦${(stats.totalBonusesIssued || 0).toLocaleString()}`,
       Icon: FiGift,
     },
     {
       title: "Active Bonuses",
-      value: stats.activeBonuses.toString(),
+      value: (stats.activeBonuses || 0).toString(),
       Icon: FiCreditCard,
     },
     {
       title: "Monthly Bonus Spend",
-      value: `₦${stats.monthlyBonusSpend.toLocaleString()}`,
+      value: `₦${(stats.monthlyBonusSpend || 0).toLocaleString()}`,
       Icon: FiDollarSign,
     },
   ];
 
-  const formatBonusType = (type: string) =>
-    type
+  const formatBonusType = (type?: string) =>
+    (type || "Unknown")
       .replace(/_/g, " ")
       .replace(/\b\w/g, (c) => c.toUpperCase());
 
-  const getAgentName = (item: any) =>
-    item.userId?.firstName && item.userId?.lastName
-      ? `${item.userId.firstName} ${item.userId.lastName}`
-      : item.userId?.email || "Unknown Agent";
+  const getAgentName = (item: Bonus) => {
+    const user = item.userId;
+
+    if (user?.firstName || user?.lastName) {
+      return `${user.firstName || ""} ${user.lastName || ""}`.trim();
+    }
+
+    return user?.email || "Unknown Agent";
+  };
 
   const getInitials = (name: string) =>
     name
       .split(" ")
-      .map((n: string) => n[0])
+      .filter(Boolean)
+      .map((n) => n[0])
       .join("")
       .substring(0, 2)
-      .toUpperCase();
+      .toUpperCase() || "AG";
+
+  const formatAmount = (amount?: number) =>
+    `₦${(Number(amount) || 0).toLocaleString()}`;
+
+  const formatDate = (date?: string) =>
+    date ? new Date(date).toLocaleDateString() : "N/A";
+
+  const getStatusLabel = (status: string) => {
+    switch (status) {
+      case "paid":
+        return "Completed";
+      case "pending":
+        return "Pending";
+      case "failed":
+        return "Failed";
+      default:
+        return formatBonusType(status);
+    }
+  };
+
+  const getStatusStyle = (status: string) => {
+    switch (status) {
+      case "paid":
+        return "bg-[#DCFCE7] text-[#16A34A]";
+      case "pending":
+        return "bg-[#FEF3C7] text-[#D97706]";
+      case "failed":
+        return "bg-red-100 text-red-600";
+      default:
+        return "bg-slate-100 text-slate-600";
+    }
+  };
+
+  const renderEmptyMessage = () => {
+    if (loading) return null;
+
+    return error ? (
+      <p className="py-10 text-center text-red-500">{error}</p>
+    ) : (
+      <p className="py-10 text-center text-slate-500">
+        No bonuses found.
+      </p>
+    );
+  };
 
   return (
     <section className="min-w-0 space-y-6 md:space-y-8">
@@ -185,17 +298,7 @@ export default function BonusManagementPage() {
           ].map((item) => (
             <button
               key={item}
-              onClick={() => {
-                setTab(item);
-
-                if (item === "All Bonuses") {
-                  fetchBonuses();
-                } else if (item === "Active Bonuses") {
-                  fetchBonuses("pending");
-                } else {
-                  fetchBonuses("paid");
-                }
-              }}
+              onClick={() => handleTabChange(item)}
               className={`rounded-full px-4 py-2.5 text-xs font-semibold !text-black transition sm:px-6 sm:py-3 sm:text-sm lg:px-10 ${
                 tab === item
                   ? "bg-[#DCE3E8]"
@@ -224,16 +327,15 @@ export default function BonusManagementPage() {
 
         {/* Mobile Bonus Cards */}
         <div className="mt-6 space-y-4 md:hidden">
-          {error ? (
-            <p className="py-10 text-center text-red-500">{error}</p>
-          ) : bonuses.length === 0 ? (
+          {loading ? (
             <p className="py-10 text-center text-slate-500">
-              No bonuses found.
+              Loading bonuses...
             </p>
+          ) : bonuses.length === 0 ? (
+            renderEmptyMessage()
           ) : (
-            bonuses.map((item: any) => {
+            bonuses.map((item) => {
               const agentName = getAgentName(item);
-              const isPaid = item.status === "paid";
 
               return (
                 <div
@@ -255,13 +357,9 @@ export default function BonusManagementPage() {
                     </div>
 
                     <span
-                      className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${
-                        isPaid
-                          ? "bg-[#DCFCE7] text-[#16A34A]"
-                          : "bg-[#FEF3C7] text-[#D97706]"
-                      }`}
+                      className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium ${getStatusStyle(item.status)}`}
                     >
-                      {isPaid ? "Completed" : "Pending"}
+                      {getStatusLabel(item.status)}
                     </span>
                   </div>
 
@@ -269,14 +367,14 @@ export default function BonusManagementPage() {
                     <div>
                       <p className="text-xs text-slate-400">Amount</p>
                       <p className="mt-1 font-semibold text-[#22324A]">
-                        ₦{item.amount.toLocaleString()}
+                        {formatAmount(item.amount)}
                       </p>
                     </div>
 
                     <div>
                       <p className="text-xs text-slate-400">Date</p>
                       <p className="mt-1 font-medium text-[#22324A]">
-                        {new Date(item.createdAt).toLocaleDateString()}
+                        {formatDate(item.createdAt)}
                       </p>
                     </div>
                   </div>
@@ -301,7 +399,16 @@ export default function BonusManagementPage() {
             </thead>
 
             <tbody>
-              {error ? (
+              {loading ? (
+                <tr>
+                  <td
+                    colSpan={6}
+                    className="py-12 text-center text-slate-500"
+                  >
+                    Loading bonuses...
+                  </td>
+                </tr>
+              ) : error ? (
                 <tr>
                   <td
                     colSpan={6}
@@ -320,9 +427,8 @@ export default function BonusManagementPage() {
                   </td>
                 </tr>
               ) : (
-                bonuses.map((item: any) => {
+                bonuses.map((item) => {
                   const agentName = getAgentName(item);
-                  const initials = getInitials(agentName);
 
                   return (
                     <tr
@@ -332,7 +438,7 @@ export default function BonusManagementPage() {
                       <td className="py-5">
                         <div className="flex items-center gap-3">
                           <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#123552] font-semibold text-white">
-                            {initials}
+                            {getInitials(agentName)}
                           </div>
 
                           <span className="font-medium text-[#22324A]">
@@ -343,30 +449,22 @@ export default function BonusManagementPage() {
 
                       <td>{formatBonusType(item.type)}</td>
 
-                      <td>₦{item.amount.toLocaleString()}</td>
+                      <td>{formatAmount(item.amount)}</td>
 
-                      <td>
-                        {new Date(item.createdAt).toLocaleDateString()}
-                      </td>
+                      <td>{formatDate(item.createdAt)}</td>
 
                       <td>
                         <span
-                          className={`rounded-full px-4 py-1 text-sm font-medium ${
-                            item.status === "paid"
-                              ? "bg-[#DCFCE7] text-[#16A34A]"
-                              : "bg-[#FEF3C7] text-[#D97706]"
-                          }`}
+                          className={`rounded-full px-4 py-1 text-sm font-medium ${getStatusStyle(item.status)}`}
                         >
-                          {item.status === "paid"
-                            ? "Completed"
-                            : "Pending"}
+                          {getStatusLabel(item.status)}
                         </span>
                       </td>
 
                       <td className="text-right">
-                        <button className="text-2xl font-bold text-slate-500">
-                          ⋮
-                        </button>
+                        <span className="text-2xl font-bold text-slate-300">
+                          —
+                        </span>
                       </td>
                     </tr>
                   );
@@ -388,7 +486,8 @@ export default function BonusManagementPage() {
 
               <button
                 onClick={() => setShowAssignModal(false)}
-                className="shrink-0 rounded-full p-2 text-slate-500 transition hover:bg-slate-100"
+                disabled={assigning}
+                className="shrink-0 rounded-full p-2 text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"
               >
                 <FiX size={24} />
               </button>
@@ -409,17 +508,28 @@ export default function BonusManagementPage() {
                       agent: e.target.value,
                     })
                   }
+                  disabled={assigning}
                   className="h-12 w-full rounded-xl border border-[#D7DEE5] bg-white px-4 text-sm"
                 >
                   <option value="">Select Agent</option>
 
-                  {agents.map((agent: any) => (
-                    <option key={agent._id} value={agent._id}>
-                      {agent.firstName && agent.lastName
+                  {agents.map((agent) => {
+                    const name =
+                      agent.firstName && agent.lastName
                         ? `${agent.firstName} ${agent.lastName}`
-                        : agent.email}
-                    </option>
-                  ))}
+                        : agent.firstName ||
+                          agent.lastName ||
+                          agent.name ||
+                          agent.email ||
+                          "Unknown Agent";
+
+                    return (
+                      <option key={agent._id} value={agent._id}>
+                        {name}
+                        {agent.banned ? " (Banned)" : ""}
+                      </option>
+                    );
+                  })}
                 </select>
               </div>
 
@@ -437,6 +547,7 @@ export default function BonusManagementPage() {
                       type: e.target.value,
                     })
                   }
+                  disabled={assigning}
                   className="h-12 w-full rounded-xl border border-[#D7DEE5] bg-white px-4 text-sm"
                 >
                   <option value="">Select Bonus Type</option>
@@ -466,6 +577,7 @@ export default function BonusManagementPage() {
 
                 <input
                   type="number"
+                  min="1"
                   placeholder="Enter Amount"
                   value={form.amount}
                   onChange={(e) =>
@@ -474,6 +586,7 @@ export default function BonusManagementPage() {
                       amount: e.target.value,
                     })
                   }
+                  disabled={assigning}
                   className="h-12 w-full rounded-xl border border-[#D7DEE5] px-4 text-sm"
                 />
               </div>
@@ -493,6 +606,7 @@ export default function BonusManagementPage() {
                       note: e.target.value,
                     })
                   }
+                  disabled={assigning}
                   className="h-12 w-full rounded-xl border border-[#D7DEE5] px-4 text-sm"
                 />
               </div>
@@ -501,16 +615,18 @@ export default function BonusManagementPage() {
               <div className="mt-2 flex flex-col-reverse gap-3 sm:col-span-2 sm:flex-row sm:justify-end sm:gap-4">
                 <button
                   onClick={() => setShowAssignModal(false)}
-                  className="rounded-xl border border-slate-200 px-8 py-3 text-[#22324A] transition hover:bg-slate-50"
+                  disabled={assigning}
+                  className="rounded-xl border border-slate-200 px-8 py-3 text-[#22324A] transition hover:bg-slate-50 disabled:opacity-50"
                 >
                   Cancel
                 </button>
 
                 <button
                   onClick={handleAssignBonus}
-                  className="rounded-xl bg-[#17324D] px-8 py-3 text-white transition hover:bg-[#10283D]"
+                  disabled={assigning}
+                  className="rounded-xl bg-[#17324D] px-8 py-3 text-white transition hover:bg-[#10283D] disabled:cursor-not-allowed disabled:opacity-60"
                 >
-                  Assign Bonus
+                  {assigning ? "Assigning..." : "Assign Bonus"}
                 </button>
               </div>
             </div>
