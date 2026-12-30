@@ -409,28 +409,28 @@ export default function RegisterUserPage() {
               </div>
 
               {/* Password Rules */}
-              <div className="grid grid-cols-2 gap-x-6 gap-y-3 pt-1">
-                {passwordRules.map((rule) => (
-                  <div
-                    key={rule.label}
-                    className="flex items-center gap-2"
-                  >
-                    <div
-                      className={`flex h-5 w-5 items-center justify-center rounded-full border ${
-                        rule.valid
-                          ? "border-[#173D57] bg-[#173D57] text-white"
-                          : "border-[#98A2B3] text-transparent"
-                      }`}
-                    >
-                      <Check size={13} strokeWidth={3} />
-                    </div>
+<div className="grid grid-cols-1 gap-3 pt-2 sm:grid-cols-2 sm:gap-x-5">
+  {passwordRules.map((rule) => (
+    <div
+      key={rule.label}
+      className="flex min-w-0 items-center gap-3"
+    >
+      <div
+        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
+          rule.valid
+            ? "border-[#173D57] bg-[#173D57] text-white"
+            : "border-[#98A2B3] bg-white text-transparent"
+        }`}
+      >
+        <Check size={12} strokeWidth={3} />
+      </div>
 
-                    <span className="text-sm text-[#667085]">
-                      {rule.label}
-                    </span>
-                  </div>
-                ))}
-              </div>
+      <span className="min-w-0 text-sm leading-5 text-[#667085]">
+        {rule.label}
+      </span>
+    </div>
+  ))}
+</div>
 
               {/* Terms */}
               <label className="flex cursor-pointer items-start gap-3 pt-2">
@@ -479,7 +479,7 @@ export default function RegisterUserPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="h-14 w-full rounded-xl bg-[#173D57] text-base font-semibold text-white transition hover:bg-[#122F43] disabled:cursor-not-allowed disabled:opacity-60"
+               className="h-14 w-full rounded-none bg-[#173D57] text-base font-semibold text-white transition hover:bg-[#122F43] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {loading
                   ? "Creating Account..."

@@ -660,7 +660,7 @@ export default function RegisterProfessionalForm() {
           <button
             type="submit"
             disabled={loading}
-            className="flex h-14 w-full items-center justify-center gap-2 rounded-xl bg-[#17324D] text-base font-semibold text-white transition hover:bg-[#244867] disabled:cursor-not-allowed disabled:opacity-70"
+           className="flex h-14 w-full items-center justify-center gap-2 rounded-none bg-[#17324D] text-base font-semibold text-white transition hover:bg-[#244867] disabled:cursor-not-allowed disabled:opacity-70"
           >
             {loading ? (
               <>
