@@ -1,3 +1,4 @@
+
 import type { ReactNode } from "react";
 
 interface ChartPanelProps {
@@ -6,24 +7,22 @@ interface ChartPanelProps {
   children: ReactNode;
 }
 
-export default function ChartPanel({
-  label,
-  title,
-  children,
-}: ChartPanelProps) {
+const ChartPanel = ({ label, title, children }: ChartPanelProps) => {
   return (
-    <section className="rounded-[28px] border border-slate-200/75 bg-white/95 p-6 shadow-sm shadow-slate-900/5 dark:border-slate-800 dark:bg-slate-950/95">
-      <div className="mb-6">
-        <p className="text-xs uppercase tracking-[0.3em] text-slate-500 dark:text-slate-400">
+    <div className="h-full min-w-0 rounded-2xl border border-gray-100 bg-white p-5 shadow-sm">
+      <div className="mb-5">
+        <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-gray-400">
           {label}
         </p>
 
-        <h2 className="mt-3 text-xl font-semibold text-slate-950 dark:text-white">
+        <h3 className="text-lg font-semibold text-[#24364B]">
           {title}
-        </h2>
+        </h3>
       </div>
 
       {children}
-    </section>
+    </div>
   );
-}
+};
+
+export default ChartPanel;
