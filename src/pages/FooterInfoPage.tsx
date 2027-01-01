@@ -11,36 +11,36 @@ const pages: Record<
   }
 > = {
   about: {
-    title: "About TalentLoop",
+    title: "About Crafftikloop",
     subtitle:
       "Connecting clients with skilled professionals and creating opportunities across Nigeria.",
     sections: [
       {
         heading: "Who We Are",
         content:
-          "TalentLoop is a platform designed to bring clients and professionals together. We aim to make it easier for people to find services and for skilled professionals to connect with potential clients.",
+          "Crafftikloop is a platform that connects clients with skilled professionals, making it easier to discover reliable services and create meaningful work opportunities. We bring people, skills, and opportunities together in one place.",
       },
       {
         heading: "Our Mission",
         content:
-          "Our mission is to make finding and offering professional services simpler, more accessible and more convenient.",
+          "Our mission is to simplify access to professional services by making it easier for clients to find the right people and for professionals to showcase their skills, connect with clients, and grow their businesses.",
       },
       {
         heading: "Our Vision",
         content:
-          "We envision a community where skills meet opportunities and people can connect to get work done.",
+          "We envision a connected community where skills meet opportunities, professionals thrive, and clients can confidently find the expertise they need to get things done.",
       },
     ],
   },
 
   faqs: {
     title: "Frequently Asked Questions",
-    subtitle: "Find answers to common questions about using TalentLoop.",
+    subtitle: "Find answers to common questions about using Crafftikloop.",
     sections: [
       {
-        heading: "What is TalentLoop?",
+        heading: "What is Crafftikloop?",
         content:
-          "TalentLoop connects clients who need services with professionals who offer those services.",
+          "Crafftikloop connects clients who need services with professionals who offer those services.",
       },
       {
         heading: "How do I find a professional?",
@@ -62,12 +62,12 @@ const pages: Record<
 
   "privacy-policy": {
     title: "Privacy Policy",
-    subtitle: "How TalentLoop approaches the privacy of its users.",
+    subtitle: "How Crafftikloop approaches the privacy of its users.",
     sections: [
       {
         heading: "Information We Collect",
         content:
-          "When you use TalentLoop, you may provide information such as your name, contact details, account information and information related to the services you request or offer.",
+          "When you use Crafftikloop, you may provide information such as your name, contact details, account information and information related to the services you request or offer.",
       },
       {
         heading: "How Information Is Used",
@@ -89,12 +89,12 @@ const pages: Record<
 
   terms: {
     title: "Terms & Conditions",
-    subtitle: "Important information about using the TalentLoop platform.",
+    subtitle: "Important information about using the Crafftikloop platform.",
     sections: [
       {
-        heading: "Using TalentLoop",
+        heading: "Using Crafftikloop",
         content:
-          "By accessing TalentLoop, you agree to use the platform responsibly and provide accurate information when creating an account or using its services.",
+          "By accessing Crafftikloop, you agree to use the platform responsibly and provide accurate information when creating an account or using its services.",
       },
       {
         heading: "User Responsibilities",
@@ -122,7 +122,7 @@ const pages: Record<
   verification: {
     title: "Verification Process",
     subtitle:
-      "Learn about the importance of providing accurate information when joining TalentLoop.",
+      "Learn about the importance of providing accurate information when joining Crafftikloop.",
     sections: [
       {
         heading: "Why Verification Matters",
@@ -137,7 +137,7 @@ const pages: Record<
       {
         heading: "Review Process",
         content:
-          "Any verification checks and approval requirements will follow the procedures communicated by TalentLoop.",
+          "Any verification checks and approval requirements will follow the procedures communicated by Crafftikloop.",
       },
     ],
     button: {
@@ -154,7 +154,7 @@ const pages: Record<
       {
         heading: "Skills Meet Opportunities",
         content:
-          "TalentLoop is built to help professionals showcase their skills and connect with people looking for services.",
+          "Crafftikloop is built to help professionals showcase their skills and connect with people looking for services.",
       },
       {
         heading: "Building Connections",
@@ -164,7 +164,7 @@ const pages: Record<
       {
         heading: "Share Your Experience",
         content:
-          "Have a TalentLoop experience you'd like to share? We'd love to hear from you.",
+          "Have a Crafftikloop experience you'd like to share? We'd love to hear from you.",
       },
     ],
     button: {
@@ -250,7 +250,7 @@ const pages: Record<
       {
         heading: "Report Concerns",
         content:
-          "If you experience suspicious behaviour or have a concern, contact the TalentLoop support team.",
+          "If you experience suspicious behaviour or have a concern, contact the Crafftikloop support team.",
       },
     ],
     button: {

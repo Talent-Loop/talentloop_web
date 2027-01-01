@@ -1,6 +1,6 @@
 
-import { useEffect, useState } from "react";
-import { Eye } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Eye, ChevronLeft, ChevronRight } from "lucide-react";
 
 import {
   getWalletDeposits,
@@ -10,10 +10,16 @@ import {
 
 import type { WalletDeposit } from "../types/walletDeposits";
 
+type DepositStatus = "all" | "pending" | "approved" | "rejected";
+
+const PAGE_SIZE = 10;
+
 export default function WalletDepositsPage() {
   const [deposits, setDeposits] = useState<WalletDeposit[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<DepositStatus>("all");
+  const [currentPage, setCurrentPage] = useState(1);
 
   const [showRejectModal, setShowRejectModal] = useState(false);
   const [showProofModal, setShowProofModal] = useState(false);
@@ -34,10 +40,6 @@ export default function WalletDepositsPage() {
 
       const response = await getWalletDeposits();
       const transactions = response.data?.data?.transactions;
-
-console.log("WALLET DEPOSIT RECORDS:", transactions);
-
-setDeposits(Array.isArray(transactions) ? transactions : []);
 
       if (!Array.isArray(transactions)) {
         throw new Error("Unexpected wallet deposits response.");
@@ -65,6 +67,50 @@ setDeposits(Array.isArray(transactions) ? transactions : []);
     fetchDeposits();
   }, []);
 
+  // Reset pagination when search or status filter changes.
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, statusFilter]);
+
+  const filteredDeposits = useMemo(() => {
+    const term = search.trim().toLowerCase();
+
+    return deposits.filter((deposit) => {
+      const name = deposit.userId?.name || "";
+      const email = deposit.userId?.email || "";
+
+      const matchesSearch =
+        !term ||
+        name.toLowerCase().includes(term) ||
+        email.toLowerCase().includes(term) ||
+        (deposit.pendingReference || "").toLowerCase().includes(term) ||
+        (deposit.paystackReference || "").toLowerCase().includes(term);
+
+      const matchesStatus =
+        statusFilter === "all" || deposit.status === statusFilter;
+
+      return matchesSearch && matchesStatus;
+    });
+  }, [deposits, search, statusFilter]);
+
+  const totalPages = Math.max(
+    1,
+    Math.ceil(filteredDeposits.length / PAGE_SIZE)
+  );
+
+  const paginatedDeposits = useMemo(() => {
+    const startIndex = (currentPage - 1) * PAGE_SIZE;
+
+    return filteredDeposits.slice(startIndex, startIndex + PAGE_SIZE);
+  }, [filteredDeposits, currentPage]);
+
+  // Keep the current page valid if records are removed after an action.
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
   const handleApprove = async (id: string) => {
     const confirmed = window.confirm(
       "Are you sure you want to approve this wallet deposit?"
@@ -90,8 +136,7 @@ setDeposits(Array.isArray(transactions) ? transactions : []);
       });
 
       const message =
-        error.response?.data?.message ||
-        "Failed to approve deposit.";
+        error.response?.data?.message || "Failed to approve deposit.";
 
       setActionError(message);
       alert(message);
@@ -133,8 +178,7 @@ setDeposits(Array.isArray(transactions) ? transactions : []);
       });
 
       const message =
-        error.response?.data?.message ||
-        "Failed to reject deposit.";
+        error.response?.data?.message || "Failed to reject deposit.";
 
       setActionError(message);
       alert(message);
@@ -142,18 +186,6 @@ setDeposits(Array.isArray(transactions) ? transactions : []);
       setActionLoading(false);
     }
   };
-
-  const filteredDeposits = deposits.filter((deposit) => {
-    const term = search.toLowerCase();
-
-    const name = deposit.userId?.name || "";
-    const email = deposit.userId?.email || "";
-
-    return (
-      name.toLowerCase().includes(term) ||
-      email.toLowerCase().includes(term)
-    );
-  });
 
   const openProofModal = (deposit: WalletDeposit) => {
     setSelectedDeposit(deposit);
@@ -193,6 +225,25 @@ setDeposits(Array.isArray(transactions) ? transactions : []);
       .toUpperCase();
   };
 
+  const getStatusStyle = (status: WalletDeposit["status"]) => {
+    switch (status) {
+      case "approved":
+        return "bg-emerald-100 text-emerald-700";
+
+      case "rejected":
+        return "bg-red-100 text-red-700";
+
+      default:
+        return "bg-amber-100 text-amber-700";
+    }
+  };
+
+  const formatAmount = (amount?: number) =>
+    `₦${(amount || 0).toLocaleString("en-NG")}`;
+
+  const formatDate = (date?: string) =>
+    date ? new Date(date).toLocaleDateString() : "N/A";
+
   if (loading) {
     return (
       <div className="flex h-[75vh] items-center justify-center">
@@ -215,7 +266,7 @@ setDeposits(Array.isArray(transactions) ? transactions : []);
         </h1>
 
         <p className="mt-1 text-sm text-slate-500 sm:text-lg">
-          Review payments
+          Review and manage wallet deposit payments
         </p>
       </div>
 
@@ -242,27 +293,40 @@ setDeposits(Array.isArray(transactions) ? transactions : []);
 
       {/* DEPOSITS CONTAINER */}
       <div className="min-w-0 overflow-hidden rounded-[24px] border border-slate-200 bg-white sm:rounded-[32px]">
-        {/* SEARCH */}
-        <div className="border-b border-slate-100 p-4 sm:p-5">
+        {/* SEARCH AND FILTERS */}
+        <div className="flex flex-col gap-3 border-b border-slate-100 p-4 sm:p-5 md:flex-row">
           <input
             type="text"
-            placeholder="Search by user name or email"
+            placeholder="Search by user, email or reference"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="h-12 w-full rounded-full border border-slate-300 px-5 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-[#0F4C75] sm:h-14 sm:px-6 sm:text-base"
+            className="h-12 min-w-0 flex-1 rounded-full border border-slate-300 px-5 text-sm text-slate-700 outline-none placeholder:text-slate-400 focus:border-[#0F4C75] sm:h-14 sm:px-6 sm:text-base"
           />
+
+          <select
+            value={statusFilter}
+            onChange={(e) =>
+              setStatusFilter(e.target.value as DepositStatus)
+            }
+            className="h-12 w-full rounded-full border border-slate-300 bg-white px-5 text-sm text-slate-700 outline-none focus:border-[#0F4C75] sm:h-14 md:w-52"
+          >
+            <option value="all">All statuses</option>
+            <option value="pending">Pending</option>
+            <option value="approved">Approved</option>
+            <option value="rejected">Rejected</option>
+          </select>
         </div>
 
         {/* MOBILE DEPOSIT CARDS */}
         <div className="space-y-4 p-4 md:hidden">
-          {filteredDeposits.length === 0 ? (
+          {paginatedDeposits.length === 0 ? (
             <p className="py-10 text-center text-sm text-slate-500">
-              {search
-                ? "No deposits match your search."
-                : "No pending deposits found."}
+              {search || statusFilter !== "all"
+                ? "No deposits match your filters."
+                : "No deposits found."}
             </p>
           ) : (
-            filteredDeposits.map((deposit) => (
+            paginatedDeposits.map((deposit) => (
               <article
                 key={deposit._id}
                 className="rounded-2xl border border-slate-200 p-4"
@@ -284,8 +348,11 @@ setDeposits(Array.isArray(transactions) ? transactions : []);
                     </div>
                   </div>
 
-                  <span className="inline-flex shrink-0 items-center gap-2 rounded-full bg-amber-100 px-3 py-1.5 text-xs font-medium capitalize text-amber-700">
-                    <span className="h-2 w-2 rounded-full bg-amber-500" />
+                  <span
+                    className={`inline-flex shrink-0 items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium capitalize ${getStatusStyle(
+                      deposit.status
+                    )}`}
+                  >
                     {deposit.status}
                   </span>
                 </div>
@@ -294,16 +361,14 @@ setDeposits(Array.isArray(transactions) ? transactions : []);
                   <div>
                     <p className="text-xs text-slate-400">Amount</p>
                     <p className="mt-1 text-lg font-semibold text-slate-800">
-                      ₦{(deposit.amount || 0).toLocaleString()}
+                      {formatAmount(deposit.amount)}
                     </p>
                   </div>
 
                   <div>
                     <p className="text-xs text-slate-400">Submitted</p>
                     <p className="mt-1 text-sm font-medium text-slate-700">
-                      {deposit.createdAt
-                        ? new Date(deposit.createdAt).toLocaleDateString()
-                        : "N/A"}
+                      {formatDate(deposit.createdAt)}
                     </p>
                   </div>
                 </div>
@@ -317,21 +382,25 @@ setDeposits(Array.isArray(transactions) ? transactions : []);
                     Proof
                   </button>
 
-                  <button
-                    onClick={() => openRejectModal(deposit)}
-                    disabled={actionLoading}
-                    className="flex-1 rounded-full border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    Reject
-                  </button>
+                  {deposit.status === "pending" && (
+                    <>
+                      <button
+                        onClick={() => openRejectModal(deposit)}
+                        disabled={actionLoading}
+                        className="flex-1 rounded-full border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        Reject
+                      </button>
 
-                  <button
-                    onClick={() => handleApprove(deposit._id)}
-                    disabled={actionLoading}
-                    className="flex-1 rounded-full bg-[#0F4C75] px-3 py-2.5 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                  >
-                    {actionLoading ? "Processing..." : "Approve"}
-                  </button>
+                      <button
+                        onClick={() => handleApprove(deposit._id)}
+                        disabled={actionLoading}
+                        className="flex-1 rounded-full bg-[#0F4C75] px-3 py-2.5 text-sm font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {actionLoading ? "Processing..." : "Approve"}
+                      </button>
+                    </>
+                  )}
                 </div>
               </article>
             ))
@@ -362,19 +431,19 @@ setDeposits(Array.isArray(transactions) ? transactions : []);
             </thead>
 
             <tbody>
-              {filteredDeposits.length === 0 ? (
+              {paginatedDeposits.length === 0 ? (
                 <tr>
                   <td
                     colSpan={5}
                     className="py-12 text-center text-slate-500"
                   >
-                    {search
-                      ? "No deposits match your search."
-                      : "No pending deposits found."}
+                    {search || statusFilter !== "all"
+                      ? "No deposits match your filters."
+                      : "No deposits found."}
                   </td>
                 </tr>
               ) : (
-                filteredDeposits.map((deposit) => (
+                paginatedDeposits.map((deposit) => (
                   <tr
                     key={deposit._id}
                     className="border-b border-slate-100 last:border-none"
@@ -397,18 +466,19 @@ setDeposits(Array.isArray(transactions) ? transactions : []);
                     </td>
 
                     <td className="px-8 py-6 text-lg text-slate-600">
-                      ₦{(deposit.amount || 0).toLocaleString()}
+                      {formatAmount(deposit.amount)}
                     </td>
 
                     <td className="px-8 py-6 text-lg text-slate-600">
-                      {deposit.createdAt
-                        ? new Date(deposit.createdAt).toLocaleDateString()
-                        : "N/A"}
+                      {formatDate(deposit.createdAt)}
                     </td>
 
                     <td className="px-8 py-6">
-                      <span className="inline-flex items-center gap-2 rounded-full bg-amber-100 px-4 py-2 text-sm font-medium capitalize text-amber-700">
-                        <span className="h-2 w-2 rounded-full bg-amber-500" />
+                      <span
+                        className={`inline-flex items-center rounded-full px-4 py-2 text-sm font-medium capitalize ${getStatusStyle(
+                          deposit.status
+                        )}`}
+                      >
                         {deposit.status}
                       </span>
                     </td>
@@ -423,21 +493,25 @@ setDeposits(Array.isArray(transactions) ? transactions : []);
                           <span>Proof</span>
                         </button>
 
-                        <button
-                          onClick={() => openRejectModal(deposit)}
-                          disabled={actionLoading}
-                          className="rounded-full border border-slate-300 px-6 py-2 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          Reject
-                        </button>
+                        {deposit.status === "pending" && (
+                          <>
+                            <button
+                              onClick={() => openRejectModal(deposit)}
+                              disabled={actionLoading}
+                              className="rounded-full border border-slate-300 px-6 py-2 font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              Reject
+                            </button>
 
-                        <button
-                          onClick={() => handleApprove(deposit._id)}
-                          disabled={actionLoading}
-                          className="rounded-full bg-[#0F4C75] px-6 py-2 font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                        >
-                          {actionLoading ? "Processing..." : "Approve"}
-                        </button>
+                            <button
+                              onClick={() => handleApprove(deposit._id)}
+                              disabled={actionLoading}
+                              className="rounded-full bg-[#0F4C75] px-6 py-2 font-medium text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              {actionLoading ? "Processing..." : "Approve"}
+                            </button>
+                          </>
+                        )}
                       </div>
                     </td>
                   </tr>
@@ -446,6 +520,57 @@ setDeposits(Array.isArray(transactions) ? transactions : []);
             </tbody>
           </table>
         </div>
+
+        {/* PAGINATION */}
+        {filteredDeposits.length > 0 && (
+          <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+            <p className="text-center text-sm text-slate-500 sm:text-left">
+              Showing{" "}
+              <span className="font-semibold text-slate-700">
+                {(currentPage - 1) * PAGE_SIZE + 1}
+              </span>
+              {" - "}
+              <span className="font-semibold text-slate-700">
+                {Math.min(currentPage * PAGE_SIZE, filteredDeposits.length)}
+              </span>
+              {" of "}
+              <span className="font-semibold text-slate-700">
+                {filteredDeposits.length}
+              </span>{" "}
+              deposits
+            </p>
+
+            <div className="flex items-center justify-center gap-3">
+              <button
+                onClick={() =>
+                  setCurrentPage((page) => Math.max(1, page - 1))
+                }
+                disabled={currentPage === 1}
+                className="flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <ChevronLeft size={17} />
+                Previous
+              </button>
+
+              <span className="text-sm font-medium text-slate-600">
+                {currentPage} / {totalPages}
+              </span>
+
+              <button
+                onClick={() =>
+                  setCurrentPage((page) =>
+                    Math.min(totalPages, page + 1)
+                  )
+                }
+                disabled={currentPage === totalPages}
+                className="flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                Next
+                <ChevronRight size={17} />
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* REJECT MODAL */}
@@ -542,7 +667,7 @@ setDeposits(Array.isArray(transactions) ? transactions : []);
                 <div>
                   <p className="text-sm text-slate-500">Amount</p>
                   <p className="mt-1 font-semibold text-slate-800">
-                    ₦{selectedDeposit.amount?.toLocaleString() || 0}
+                    {formatAmount(selectedDeposit.amount)}
                   </p>
                 </div>
 
@@ -556,11 +681,7 @@ setDeposits(Array.isArray(transactions) ? transactions : []);
                 <div>
                   <p className="text-sm text-slate-500">Submitted</p>
                   <p className="mt-1 font-semibold text-slate-800">
-                    {selectedDeposit.createdAt
-                      ? new Date(
-                          selectedDeposit.createdAt
-                        ).toLocaleDateString()
-                      : "N/A"}
+                    {formatDate(selectedDeposit.createdAt)}
                   </p>
                 </div>
 

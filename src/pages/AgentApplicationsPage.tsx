@@ -1,10 +1,11 @@
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FiEye, FiX, FiSearch } from "react-icons/fi";
 import toast from "react-hot-toast";
 
 import {
   getAgentApplications,
+  getAgentApplicationById,
   approveAgentApplication,
   rejectAgentApplication,
 } from "../services/agentApplications";
@@ -37,10 +38,34 @@ const getInitials = (application: AgentApplication) => {
   return application.userId?.email?.[0]?.toUpperCase() || "?";
 };
 
-const formatDate = (date: string) => {
+const formatDate = (date?: string | null) => {
   if (!date) return "—";
 
-  return new Date(date).toLocaleDateString("en-CA");
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) return "—";
+
+  return parsedDate.toLocaleDateString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+const formatDateTime = (date?: string | null) => {
+  if (!date) return "—";
+
+  const parsedDate = new Date(date);
+
+  if (Number.isNaN(parsedDate.getTime())) return "—";
+
+  return parsedDate.toLocaleString("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 };
 
 const getStatusStyles = (status: string) => {
@@ -52,6 +77,17 @@ const getStatusStyles = (status: string) => {
     default:
       return "bg-amber-100 text-amber-700";
   }
+};
+
+const getReviewerName = (application: AgentApplication) => {
+  if (
+    typeof application.reviewedBy === "object" &&
+    application.reviewedBy !== null
+  ) {
+    return application.reviewedBy.name || application.reviewedBy.email;
+  }
+
+  return application.reviewedBy || "Not reviewed";
 };
 
 export default function AgentApplicationPage() {
@@ -66,6 +102,14 @@ export default function AgentApplicationPage() {
   const [selectedUser, setSelectedUser] =
     useState<AgentApplication | null>(null);
 
+  const [selectedApplication, setSelectedApplication] =
+    useState<AgentApplication | null>(null);
+
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsError, setDetailsError] = useState("");
+
+  const requestIdRef = useRef(0);
+
   const [selectedVerification, setSelectedVerification] =
     useState<AgentApplication | null>(null);
 
@@ -73,6 +117,7 @@ export default function AgentApplicationPage() {
   const [rejectReason, setRejectReason] = useState("");
   const [actionLoading, setActionLoading] = useState(false);
 
+  // Fetch applications
   const fetchApplications = useCallback(async () => {
     try {
       setLoading(true);
@@ -103,6 +148,48 @@ export default function AgentApplicationPage() {
     fetchApplications();
   }, [fetchApplications]);
 
+  // Fetch full application details when View is clicked
+  const handleViewApplication = async (application: AgentApplication) => {
+    const requestId = ++requestIdRef.current;
+
+    setSelectedUser(application);
+    setSelectedApplication(null);
+    setDetailsError("");
+    setDetailsLoading(true);
+
+    try {
+      const details = await getAgentApplicationById(application._id);
+
+      // Ignore an older request if another application was opened.
+      if (requestId !== requestIdRef.current) return;
+
+      setSelectedApplication(details);
+    } catch (error: any) {
+      console.error("Failed to fetch application details:", error);
+
+      if (requestId !== requestIdRef.current) return;
+
+      setDetailsError(
+        error?.response?.data?.message ||
+          "Failed to load application details. Please try again."
+      );
+    } finally {
+      if (requestId === requestIdRef.current) {
+        setDetailsLoading(false);
+      }
+    }
+  };
+
+  const closeApplicantModal = () => {
+    requestIdRef.current += 1;
+
+    setSelectedUser(null);
+    setSelectedApplication(null);
+    setDetailsLoading(false);
+    setDetailsError("");
+  };
+
+  // Search applications
   const filteredApplications = applications.filter((application) => {
     const term = search.toLowerCase().trim();
 
@@ -119,6 +206,7 @@ export default function AgentApplicationPage() {
     );
   });
 
+  // Approve application
   const handleApprove = async (id: string) => {
     try {
       setActionLoading(true);
@@ -128,6 +216,10 @@ export default function AgentApplicationPage() {
       toast.success("Application approved successfully.");
 
       await fetchApplications();
+
+      if (selectedUser?._id === id) {
+        closeApplicantModal();
+      }
     } catch (error: any) {
       console.error("Failed to approve application:", error);
 
@@ -140,6 +232,7 @@ export default function AgentApplicationPage() {
     }
   };
 
+  // Reject application
   const handleReject = async () => {
     if (!rejectReason.trim()) {
       toast.error("Please provide a reason for rejection.");
@@ -299,14 +392,14 @@ export default function AgentApplicationPage() {
 
               <div className="mt-4 flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4">
                 <button
-                  onClick={() => setSelectedUser(item)}
+                  onClick={() => handleViewApplication(item)}
                   className="flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
                 >
                   <FiEye />
                   View
                 </button>
 
-               {item.status === "pending" && (
+                {item.status === "pending" && (
                   <>
                     <button
                       disabled={actionLoading}
@@ -405,7 +498,7 @@ export default function AgentApplicationPage() {
                   <td className="px-6 py-7">
                     <div className="flex items-center justify-end gap-3">
                       <button
-                        onClick={() => setSelectedUser(item)}
+                        onClick={() => handleViewApplication(item)}
                         className="flex items-center gap-2 font-medium text-slate-600 hover:text-slate-900"
                       >
                         <FiEye />
@@ -502,7 +595,6 @@ export default function AgentApplicationPage() {
         </div>
       </section>
 
-     
       {/* Reject Application Modal */}
       {showRejectModal && selectedVerification && (
         <div
@@ -564,14 +656,14 @@ export default function AgentApplicationPage() {
       {selectedUser && (
         <div
           className="fixed inset-0 z-[60] flex items-center justify-center overflow-x-hidden overflow-y-auto bg-black/40 px-3 py-5 backdrop-blur-sm sm:px-4"
-          onClick={() => setSelectedUser(null)}
+          onClick={closeApplicantModal}
         >
           <div
             className="relative my-auto w-full min-w-0 max-w-[560px] max-h-[90dvh] overflow-x-hidden overflow-y-auto rounded-[24px] bg-white px-5 py-7 shadow-2xl sm:px-8 sm:py-8"
             onClick={(e) => e.stopPropagation()}
           >
             <button
-              onClick={() => setSelectedUser(null)}
+              onClick={closeApplicantModal}
               aria-label="Close applicant details"
               className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full text-2xl text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 sm:right-6 sm:top-6"
             >
@@ -582,101 +674,180 @@ export default function AgentApplicationPage() {
               Agent Info
             </h2>
 
-            <div className="mt-7 flex justify-center">
-              <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-slate-200 text-3xl font-bold text-slate-700 sm:h-28 sm:w-28 sm:text-4xl">
-                {getInitials(selectedUser)}
-              </div>
-            </div>
+            {/* Loading State */}
+            {detailsLoading && (
+              <div className="flex flex-col items-center justify-center py-16">
+                <div className="h-11 w-11 animate-spin rounded-full border-4 border-[#17324D] border-t-transparent" />
 
-            <h3 className="mt-5 break-words text-center text-xl font-bold text-[#24364B] sm:text-2xl">
-              {getApplicantName(selectedUser)}
-            </h3>
-
-            <div className="mt-8 grid min-w-0 grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2">
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Email Address
-                </p>
-                <p className="mt-2 break-all text-sm text-slate-700 sm:text-base">
-                  {selectedUser.userId?.email || "Not provided"}
+                <p className="mt-5 text-sm text-slate-500">
+                  Loading application details...
                 </p>
               </div>
+            )}
 
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Phone
-                </p>
-                <p className="mt-2 break-words text-sm text-slate-700 sm:text-base">
-                  {selectedUser.userId?.phone || "Not provided"}
-                </p>
-              </div>
+            {/* Error State */}
+            {!detailsLoading && detailsError && (
+              <div className="py-12 text-center">
+                <p className="text-sm text-red-600">{detailsError}</p>
 
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Location
-                </p>
-                <p className="mt-2 break-words text-sm capitalize text-slate-700 sm:text-base">
-                  {[selectedUser.city, selectedUser.state]
-                    .filter(Boolean)
-                    .join(", ") || "Not provided"}
-                </p>
-              </div>
-
-              <div className="min-w-0">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Category
-                </p>
-                <p className="mt-2 break-words text-sm text-slate-700 sm:text-base">
-                  {selectedUser.category || "Not provided"}
-                </p>
-              </div>
-
-              <div className="min-w-0 sm:col-span-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Experience
-                </p>
-                <p className="mt-2 break-words text-sm leading-6 text-slate-700 sm:text-base">
-                  {selectedUser.experience || "Not provided"}
-                </p>
-              </div>
-
-              <div className="min-w-0 sm:col-span-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Why do you want to be an Agent?
-                </p>
-                <p className="mt-2 break-words text-sm leading-6 text-slate-700 sm:text-base">
-                  {selectedUser.whyYouWantToBeAgent || "Not provided"}
-                </p>
-              </div>
-
-              {selectedUser.reviewNote && (
-                <div className="min-w-0 sm:col-span-2">
-                  <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    Review Note
-                  </p>
-                  <p className="mt-2 break-words text-sm leading-6 text-slate-700 sm:text-base">
-                    {selectedUser.reviewNote}
-                  </p>
-                </div>
-              )}
-
-              <div className="min-w-0 sm:col-span-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-                  Application Status
-                </p>
-                <span
-                  className={`mt-2 inline-flex rounded-full px-4 py-1 text-sm font-medium capitalize ${getStatusStyles(
-                    selectedUser.status
-                  )}`}
+                <button
+                  onClick={() => handleViewApplication(selectedUser)}
+                  className="mt-5 rounded-full bg-[#0F4C75] px-6 py-2.5 text-sm font-medium text-white hover:bg-[#0c3e61]"
                 >
-                  {selectedUser.status}
-                </span>
+                  Try Again
+                </button>
               </div>
-            </div>
+            )}
+
+            {/* Application Details */}
+            {!detailsLoading && !detailsError && selectedApplication && (
+              <>
+                <div className="mt-7 flex justify-center">
+                  <div className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-slate-200 text-3xl font-bold text-slate-700 sm:h-28 sm:w-28 sm:text-4xl">
+                    {getInitials(selectedApplication)}
+                  </div>
+                </div>
+
+                <h3 className="mt-5 break-words text-center text-xl font-bold text-[#24364B] sm:text-2xl">
+                  {getApplicantName(selectedApplication)}
+                </h3>
+
+                <div className="mt-8 grid min-w-0 grid-cols-1 gap-x-6 gap-y-6 sm:grid-cols-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Email Address
+                    </p>
+
+                    <p className="mt-2 break-all text-sm text-slate-700 sm:text-base">
+                      {selectedApplication.userId?.email || "Not provided"}
+                    </p>
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Phone
+                    </p>
+
+                    <p className="mt-2 break-words text-sm text-slate-700 sm:text-base">
+                      {selectedApplication.userId?.phone || "Not provided"}
+                    </p>
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Location
+                    </p>
+
+                    <p className="mt-2 break-words text-sm capitalize text-slate-700 sm:text-base">
+                      {[selectedApplication.city, selectedApplication.state]
+                        .filter(Boolean)
+                        .join(", ") || "Not provided"}
+                    </p>
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Category
+                    </p>
+
+                    <p className="mt-2 break-words text-sm text-slate-700 sm:text-base">
+                      {selectedApplication.category || "Not provided"}
+                    </p>
+                  </div>
+
+                  <div className="min-w-0 sm:col-span-2">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Experience
+                    </p>
+
+                    <p className="mt-2 break-words text-sm leading-6 text-slate-700 sm:text-base">
+                      {selectedApplication.experience || "Not provided"}
+                    </p>
+                  </div>
+
+                  <div className="min-w-0 sm:col-span-2">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Why do you want to be an Agent?
+                    </p>
+
+                    <p className="mt-2 break-words text-sm leading-6 text-slate-700 sm:text-base">
+                      {selectedApplication.whyYouWantToBeAgent ||
+                        "Not provided"}
+                    </p>
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Date Applied
+                    </p>
+
+                    <p className="mt-2 text-sm text-slate-700 sm:text-base">
+                      {formatDateTime(selectedApplication.createdAt)}
+                    </p>
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                      Application Status
+                    </p>
+
+                    <span
+                      className={`mt-2 inline-flex rounded-full px-4 py-1 text-sm font-medium capitalize ${getStatusStyles(
+                        selectedApplication.status
+                      )}`}
+                    >
+                      {selectedApplication.status}
+                    </span>
+                  </div>
+
+                  {selectedApplication.reviewedAt && (
+                    <div className="min-w-0 sm:col-span-2">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        Reviewed At
+                      </p>
+
+                      <p className="mt-2 text-sm text-slate-700 sm:text-base">
+                        {formatDateTime(selectedApplication.reviewedAt)}
+                      </p>
+                    </div>
+                  )}
+
+                  {selectedApplication.reviewedBy && (
+                    <div className="min-w-0 sm:col-span-2">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        Reviewed By
+                      </p>
+
+                      <p className="mt-2 break-words text-sm text-slate-700 sm:text-base">
+                        {getReviewerName(selectedApplication)}
+                      </p>
+
+                      {typeof selectedApplication.reviewedBy === "object" &&
+                        selectedApplication.reviewedBy.email && (
+                          <p className="mt-1 break-all text-sm text-slate-500">
+                            {selectedApplication.reviewedBy.email}
+                          </p>
+                        )}
+                    </div>
+                  )}
+
+                  {selectedApplication.reviewNote && (
+                    <div className="min-w-0 sm:col-span-2">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                        Review Note
+                      </p>
+
+                      <p className="mt-2 break-words text-sm leading-6 text-slate-700 sm:text-base">
+                        {selectedApplication.reviewNote}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
-
     </section>
   );
 }

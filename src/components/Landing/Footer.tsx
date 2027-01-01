@@ -12,11 +12,10 @@ const linkStyle =
   "transition-colors duration-200 hover:text-white";
 
 const phoneNumbers = [
-  "07017398051",
-  "706 753 7998",
-  "08139713568",
+  "+2347017398051",
+  "+2347067537998",
+  "+2348139713568",
 ];
-
 export default function Footer() {
   return (
     <footer className="bg-[#17324D] text-white">
